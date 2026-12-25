@@ -124,6 +124,7 @@
   const fall = document.createElement("canvas");
   fall.className = "fall";
   fall.ariaHidden = "true";
+  fall.width = fall.height = 0; // a canvas starts at 300x150, wider than a small screen has room for
   sign.append(shake, fall);
   let clumps = [], regrow;
 
