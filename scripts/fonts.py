@@ -1,4 +1,4 @@
-"""Cut the two fonts down to the characters the page uses. Run again after changing any text.
+"""Cut the two fonts down to the characters the pages use. Run again after changing any text.
 
     python3 scripts/fonts.py <folder with the original fonts>    (needs: fonttools, brotli)
 """
@@ -10,7 +10,7 @@ from fontTools import subset
 
 root = Path(__file__).resolve().parent.parent
 source = Path(sys.argv[1]).expanduser()
-html = (root / "index.html").read_text()
+html = "".join((root / page).read_text() for page in ("index.html", "404.html"))
 ascii_ = "".join(map(chr, range(32, 127)))
 titles = "".join(re.findall(r"<h[12][^>]*>(.*?)</h", html))
 
