@@ -33,8 +33,7 @@ const origin = `http://127.0.0.1:${server.address().port}`;
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const profile = mkdtempSync(join(tmpdir(), "page-check-"));
 const chrome = spawn(process.env.CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-  ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "--no-first-run", "--hide-scrollbars", "--mute-audio",
-    "--disable-backgrounding-occluded-windows", "--disable-renderer-backgrounding", "about:blank"], { stdio: "ignore" }); // pages lie over each other and must all keep drawing
+  ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "--no-first-run", "--hide-scrollbars", "--mute-audio", "about:blank"], { stdio: "ignore" });
 const exited = new Promise((ok) => chrome.once("exit", ok));
 let failed = 0;
 
@@ -91,16 +90,13 @@ try {
     };
     // Waits on the page's own clock: any shorter timer of the page has had its turn by then, however busy the computer is.
     const pageTime = (ms) => run(`new Promise((ok) => setTimeout(ok, ${ms}))`);
-    const errors = [], bad = [], outside = [], urls = new Map(), got = new Map(), loading = new Set();
+    const errors = [], bad = [], outside = [], urls = new Map(), got = new Map();
     let bytes = 0;
     listeners.set(sessionId, ({ method, params: p }) => {
       if (method === "Runtime.exceptionThrown") errors.push(p.exceptionDetails.exception?.description ?? p.exceptionDetails.text);
       if (method === "Runtime.consoleAPICalled" && p.type === "error") errors.push("console.error");
       if (method === "Log.entryAdded" && p.entry.level === "error" && p.entry.url !== origin + url) errors.push(`${p.entry.text} ${p.entry.url}`);
       if (method === "Network.requestWillBeSent") urls.set(p.requestId, p.request.url);
-      if (method === "Network.requestWillBeSent" && p.type === "Document") loading.clear(); // what the page before was loading never reports back
-      if (method === "Network.requestWillBeSent" && !p.request.url.endsWith(".mp4")) loading.add(p.requestId);
-      if (method === "Network.loadingFinished" || method === "Network.loadingFailed") loading.delete(p.requestId);
       if (method === "Network.requestWillBeSent" && !p.request.url.startsWith(origin)) outside.push(p.request.url);
       if (method === "Network.responseReceived") got.set(p.response.url.slice(origin.length), p.response.status);
       if (method === "Network.responseReceived" && p.response.status >= 400 && p.type !== "Document") bad.push(p.response.url);
@@ -120,7 +116,7 @@ try {
     const settle = async () => {
       await until("document.readyState === 'complete' && location.href !== 'about:blank' && !window.leaving");
       await run("document.fonts.ready.then(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(() => ok()))))");
-      await until(() => !loading.size);
+      await until(`[...document.images].every((i) => { const r = i.getBoundingClientRect(); return !r.width || r.top > innerHeight || r.bottom < 0 || i.complete && i.naturalWidth; })`);
     };
     const reload = async () => (await run("window.leaving = true, location.reload()"), await settle());
     await page("Page.navigate", { url: origin + url });
