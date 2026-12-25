@@ -98,6 +98,7 @@ try {
       if (method === "Runtime.consoleAPICalled" && p.type === "error") errors.push("console.error");
       if (method === "Log.entryAdded" && p.entry.level === "error" && p.entry.url !== origin + url) errors.push(`${p.entry.text} ${p.entry.url}`);
       if (method === "Network.requestWillBeSent") urls.set(p.requestId, p.request.url);
+      if (method === "Network.requestWillBeSent" && p.type === "Document") loading.clear(); // what the page before was loading never reports back
       if (method === "Network.requestWillBeSent" && !p.request.url.endsWith(".mp4")) loading.add(p.requestId);
       if (method === "Network.loadingFinished" || method === "Network.loadingFailed") loading.delete(p.requestId);
       if (method === "Network.requestWillBeSent" && !p.request.url.startsWith(origin)) outside.push(p.request.url);
