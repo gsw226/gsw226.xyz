@@ -1,22 +1,40 @@
 <!doctype html>
-<html lang="ko">
+<html lang="ko" data-season="xmas">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>강상우</title>
 <meta name="description" content="맥 앱이랑 웹을 만드는 학생 개발자 강상우의 페이지예요.">
-<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#0C1222">
+<meta property="og:title" content="강상우">
+<meta property="og:description" content="맥 앱이랑 웹을 만드는 학생 개발자 강상우의 페이지예요.">
+<meta property="og:image" content="https://gsw226.xyz/og.png">
+<meta property="og:url" content="https://gsw226.xyz/">
+<meta name="twitter:card" content="summary_large_image">
+<script>try { if (localStorage.getItem("season") === "off") document.documentElement.removeAttribute("data-season"); } catch {}</script>
+<link rel="icon" href="favicon-xmas.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/title.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="xmas.css">
 </head>
 <body>
+<button class="cord" type="button" aria-pressed="true" aria-label="크리스마스 장식" hidden>
+  <svg viewBox="0 0 3 21" aria-hidden="true"><path d="M1-1h1v16h-1z"/><path class="grip" d="M1 14h1v1h1v5h-1v1h-1v-1h-1v-5h1z"/><path class="shade" d="M2 15h1v5h-1v1h-1v-1h1z"/></svg>
+</button>
+
 <header class="row">
-  <svg class="mark" viewBox="0 0 539 445" aria-hidden="true"><path d="M0 0H539V445H425V105H0Z"/></svg>
+  <div class="sign">
+    <svg class="mark" viewBox="0 0 539 445" aria-hidden="true"><path d="M0 0H539V445H425V105H0Z"/></svg>
+  </div>
   <div>
     <h1>필요한 게 없으면 만들어요</h1>
     <p>강상우. 맥 앱이랑 웹을 만드는 학생 개발자예요.</p>
   </div>
 </header>
+
+<div class="scene" data-video="pixel/hero.mp4" role="img" aria-label="크리스마스 밤 창가 책상">
+  <img src="pixel/hero.png" width="1120" height="400" loading="lazy" alt="">
+</div>
 
 <main>
   <section class="row" aria-labelledby="deck">
@@ -26,7 +44,9 @@
       <p>혼자 쓰려고 만든 앱이에요.</p>
     </div>
     <figure class="wide">
-      <img id="photo" src="images/deck-1.webp" width="1600" height="800" alt="은색 판에 CD 여섯 장이 나란히 꽂힌 가로로 긴 플레이어">
+      <div class="plate photo">
+        <img id="photo" src="images/deck-1.webp" width="1600" height="800" alt="은색 판에 CD 여섯 장이 나란히 꽂힌 가로로 긴 플레이어">
+      </div>
       <figcaption id="caption" aria-live="polite">CD 여섯 장을 나란히 꽂는 플레이어</figcaption>
     </figure>
     <div class="wide picks" role="group" aria-label="플레이어 고르기">
@@ -54,10 +74,12 @@
       <p>혼자 쓰려고 만든 앱이에요.</p>
     </div>
     <figure class="wide">
-      <picture>
-        <source media="(max-width: 767px)" srcset="images/roster-narrow.webp" width="1120" height="1728">
-        <img class="screen" src="images/roster.webp" width="1920" height="1556" loading="lazy" alt="roster 화면. 위에는 일하는 팀이 행성과 코끼리 캐릭터로 있고, 아래에는 곰, 문어, 코알라 캐릭터가 맡은 일과 상태가 줄마다 적혀 있다.">
-      </picture>
+      <div class="plate">
+        <picture>
+          <source media="(max-width: 767px)" srcset="images/roster-narrow.webp" width="1120" height="1728">
+          <img class="screen" src="images/roster.webp" width="1920" height="1556" loading="lazy" alt="roster 화면. 위에는 일하는 팀이 행성과 코끼리 캐릭터로 있고, 아래에는 곰, 문어, 코알라 캐릭터가 맡은 일과 상태가 줄마다 적혀 있다.">
+        </picture>
+      </div>
       <figcaption>화면 속 작업은 지어낸 내용이에요.</figcaption>
     </figure>
   </section>
@@ -66,7 +88,7 @@
     <h2 id="harmony">Harmony</h2>
     <div>
       <p>대화에서 일정을 찾아 주고 욕설을 걸러 주는 협업 서비스예요.</p>
-      <p>팀 프로젝트로 만들었어요.</p>
+      <p>팀 프로젝트였는데, 만드는 건 제가 다 했어요.</p>
     </div>
   </section>
 </main>
@@ -75,6 +97,11 @@
   <svg class="mark" viewBox="0 0 539 445" aria-hidden="true"><path d="M0 0H539V445H425V105H0Z"/></svg>
   <p><a href="https://github.com/gsw226">github.com/gsw226</a></p>
 </footer>
+
+<div class="scene lamp" data-video="pixel/lamp.mp4" role="img" aria-label="눈 오는 밤, ㄱ 모양 가로등과 눈사람">
+  <img src="pixel/lamp.png" width="1120" height="280" loading="lazy" alt="">
+</div>
 <script src="main.js"></script>
+<script src="xmas.js"></script>
 </body>
 </html>

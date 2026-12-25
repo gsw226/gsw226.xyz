@@ -1,0 +1,87 @@
+/* The Christmas layer. Everything except the switch needs <html data-season="xmas">. */
+
+/* The switch: a pull cord hanging from the top of the page, its grip flush with the content's right edge. */
+.cord {
+  position: absolute; z-index: 1; top: 0; right: calc(max(0px, (100% - 1200px) / 2) + var(--gutter) - 16px);
+  width: 44px; height: 88px; padding: 0; border: 0; background: none; color: var(--gray); cursor: pointer;
+}
+.cord:focus-visible { outline-offset: -3px; }
+.cord svg { display: block; width: 12px; height: 84px; margin: 0 auto 4px; overflow: visible; fill: currentColor; shape-rendering: crispEdges; }
+.cord .grip { fill: var(--ink); }
+.cord .shade { fill: var(--gray); }
+.cord:hover .grip { fill: var(--accent); }
+
+.scene, .pile, .shake, .fall { display: none; }
+
+[data-season="xmas"] {
+  color-scheme: dark;
+  --bg: #0C1222; --ink: #F2F5FA; --gray: #A9B4C8; --mark: #4F74FF;
+  --link: var(--ink); --accent: #FFC46B; --hover: #A9B4C8;
+  --plate: #E4EAF4;
+}
+[data-season="xmas"] ::selection { background: #FFC46B; color: #0C1222; }
+[data-season="xmas"] a { text-decoration-color: var(--accent); }
+[data-season="xmas"] a:hover { color: var(--accent); }
+[data-season="xmas"] .cord .grip { fill: var(--accent); }
+[data-season="xmas"] .cord .shade { fill: #C98F45; }
+[data-season="xmas"] .cord:hover .grip { fill: var(--ink); }
+[data-season="xmas"] .cord:hover .shade { fill: var(--gray); }
+
+/* Falling snow: behind everything, in front of the background. */
+.snow { position: fixed; z-index: -1; top: 0; left: 0; pointer-events: none; image-rendering: pixelated; }
+
+/* Scenes: shown at exactly 1x or 2x of the art, centred, the sides cut off. */
+[data-season="xmas"] .scene { --w: 560px; --h: 200px; --fade: 16px; display: block; position: relative; overflow: hidden; height: var(--h); }
+[data-season="xmas"] .lamp { --h: 140px; }
+.scene img, .scene video {
+  position: absolute; top: 0; left: calc(50% - var(--w) / 2); left: round(down, calc(50% - var(--w) / 2), 1px);
+  width: var(--w); max-width: none; height: var(--h); image-rendering: pixelated;
+  -webkit-mask: linear-gradient(to right, transparent, #000 var(--fade) calc(100% - var(--fade)), transparent), linear-gradient(transparent, #000 var(--fade) calc(100% - var(--fade)), transparent);
+  -webkit-mask-composite: source-in;
+  mask: linear-gradient(to right, transparent, #000 var(--fade) calc(100% - var(--fade)), transparent), linear-gradient(transparent, #000 var(--fade) calc(100% - var(--fade)), transparent);
+  mask-composite: intersect;
+}
+.lamp img, .lamp video {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--fade) calc(100% - var(--fade)), transparent), linear-gradient(transparent, #000 var(--fade));
+  mask-image: linear-gradient(to right, transparent, #000 var(--fade) calc(100% - var(--fade)), transparent), linear-gradient(transparent, #000 var(--fade));
+}
+
+/* Light plates: the photos are drawn on white, so they darken into the plate's colour. */
+.plate { position: relative; }
+[data-season="xmas"] .photo { padding: 12px 4%; background: var(--plate); isolation: isolate; }
+[data-season="xmas"] .photo img, [data-season="xmas"] .picks img { mix-blend-mode: multiply; }
+[data-season="xmas"] .screen { border: 0; }
+[data-season="xmas"] figure { margin-top: 44px; } /* room for the snow on the plate */
+[data-season="xmas"] .picks { margin-top: 16px; }
+[data-season="xmas"] .picks button { padding-right: 0; isolation: isolate; }
+[data-season="xmas"] .picks button::before { content: ""; position: absolute; z-index: -1; inset: 12px 0; background: var(--plate); }
+[data-season="xmas"] .picks button::after { right: -12px; } /* outside the plate, so the plates keep the page's edges */
+/* The focus ring hugs the plate to stay clear of the ㄱ. Transparent, not none: forced colours still draw it. */
+[data-season="xmas"] .picks button:focus-visible { outline-color: transparent; }
+[data-season="xmas"] .picks button:focus-visible::before { outline: 3px solid var(--accent); }
+[data-season="xmas"] .picks img { padding: 4px 8px; }
+
+/* Lying snow, drawn by xmas.js one canvas pixel per 4px step. */
+[data-season="xmas"] :is(.pile, .fall) { display: block; position: absolute; pointer-events: none; image-rendering: pixelated; }
+[data-season="xmas"] .shake { display: block; position: absolute; inset: -20px -8px -8px; border: 0; background: none; cursor: pointer; }
+
+[data-season="xmas"] header { padding-bottom: 40px; }
+[data-season="xmas"] main { padding-top: 72px; }
+[data-season="xmas"] .lost main { padding-top: 0; }
+[data-season="xmas"] footer { padding-bottom: 24px; }
+[data-season="xmas"] footer .mark { display: none; }
+
+@media (min-width: 600px) {
+  [data-season="xmas"] .scene { --w: 1120px; --h: 400px; --fade: 32px; }
+  [data-season="xmas"] .lamp { --h: 280px; }
+}
+@media (min-width: 768px) {
+  [data-season="xmas"] header { padding-bottom: 56px; }
+  [data-season="xmas"] main { padding-top: 96px; }
+  [data-season="xmas"] footer { padding-bottom: 32px; }
+  [data-season="xmas"] footer p { grid-column: 2; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cord.pulled svg { animation: pull 0.16s steps(1); }
+}
+@keyframes pull { 0%, 99% { transform: translateY(4px); } }
