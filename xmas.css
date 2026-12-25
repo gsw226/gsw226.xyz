@@ -30,20 +30,21 @@
 /* Falling snow: behind everything, in front of the background. */
 .snow { position: fixed; z-index: -1; top: 0; left: 0; pointer-events: none; image-rendering: pixelated; }
 
-/* Scenes: shown at exactly 1x or 2x of the art, centred, the sides cut off. */
-[data-season="xmas"] .scene { --w: 560px; --h: 200px; --fade: 16px; display: block; position: relative; overflow: hidden; height: var(--h); }
+/* Scenes: shown at exactly 1x or 2x of the art, centred, the sides cut off. The video's dark comes out a
+   little bluer than the page, so the sides fade all the way to where the picture starts. */
+[data-season="xmas"] .scene { --w: 560px; --h: 200px; --fade: 16px; --side: 64px; display: block; position: relative; overflow: hidden; height: var(--h); }
 [data-season="xmas"] .lamp { --h: 140px; }
 .scene img, .scene video {
   position: absolute; top: 0; left: calc(50% - var(--w) / 2); left: round(down, calc(50% - var(--w) / 2), 1px);
   width: var(--w); max-width: none; height: var(--h); image-rendering: pixelated;
-  -webkit-mask: linear-gradient(to right, transparent, #000 var(--fade) calc(100% - var(--fade)), transparent), linear-gradient(transparent, #000 var(--fade) calc(100% - var(--fade)), transparent);
+  -webkit-mask: linear-gradient(to right, transparent, #000 var(--side) calc(100% - var(--side)), transparent), linear-gradient(transparent, #000 var(--fade) calc(100% - var(--fade)), transparent);
   -webkit-mask-composite: source-in;
-  mask: linear-gradient(to right, transparent, #000 var(--fade) calc(100% - var(--fade)), transparent), linear-gradient(transparent, #000 var(--fade) calc(100% - var(--fade)), transparent);
+  mask: linear-gradient(to right, transparent, #000 var(--side) calc(100% - var(--side)), transparent), linear-gradient(transparent, #000 var(--fade) calc(100% - var(--fade)), transparent);
   mask-composite: intersect;
 }
 .lamp img, .lamp video {
-  -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--fade) calc(100% - var(--fade)), transparent), linear-gradient(transparent, #000 var(--fade));
-  mask-image: linear-gradient(to right, transparent, #000 var(--fade) calc(100% - var(--fade)), transparent), linear-gradient(transparent, #000 var(--fade));
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--side) calc(100% - var(--side)), transparent), linear-gradient(transparent, #000 var(--fade));
+  mask-image: linear-gradient(to right, transparent, #000 var(--side) calc(100% - var(--side)), transparent), linear-gradient(transparent, #000 var(--fade));
 }
 
 /* Light plates: the photos are drawn on white, so they darken into the plate's colour. */
@@ -66,18 +67,18 @@
 [data-season="xmas"] .shake { display: block; position: absolute; inset: -20px -8px -8px; border: 0; background: none; cursor: pointer; }
 
 [data-season="xmas"] header { padding-bottom: 40px; }
-[data-season="xmas"] main { padding-top: 72px; }
+[data-season="xmas"] main { padding-top: 48px; }
 [data-season="xmas"] .lost main { padding-top: 0; }
 [data-season="xmas"] footer { padding-bottom: 24px; }
 [data-season="xmas"] footer .mark { display: none; }
 
 @media (min-width: 600px) {
-  [data-season="xmas"] .scene { --w: 1120px; --h: 400px; --fade: 32px; }
+  [data-season="xmas"] .scene { --w: 1120px; --h: 400px; --fade: 32px; --side: 128px; }
   [data-season="xmas"] .lamp { --h: 280px; }
 }
 @media (min-width: 768px) {
   [data-season="xmas"] header { padding-bottom: 56px; }
-  [data-season="xmas"] main { padding-top: 96px; }
+  [data-season="xmas"] main { padding-top: 64px; }
   [data-season="xmas"] footer { padding-bottom: 32px; }
   [data-season="xmas"] footer p { grid-column: 2; }
 }
