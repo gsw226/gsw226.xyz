@@ -1,0 +1,7 @@
+/engine/
+/shots/
+/out/
+/clips/
+node_modules/
+.t0
+*.log

@@ -1,0 +1,33 @@
+{
+  "size": [560, 200],
+  "scene": [1, 1],
+  "planes": ["roofs", "blocks"],
+  "backdrop": true,
+  "shapes": [
+    { "id": "sky", "plane": "sky", "box": [0.35, 0.06, 0.28, 0.5], "tone": "#16203a", "form": "flat" },
+    { "id": "blocks", "plane": "blocks", "box": [0.35, 0.36, 0.28, 0.2], "tone": "#1c2947", "form": "flat" },
+    { "id": "roofs", "plane": "roofs", "box": [0.35, 0.44, 0.28, 0.12], "tone": "#2b3a5c", "form": "flat" },
+    { "id": "wall", "plane": "play", "box": [0, 0, 1, 0.64], "tone": "#56607a", "form": "flat", "pattern": { "kind": "boards", "cell": 0.075 }, "cast": "none" },
+    { "id": "window", "plane": "play", "box": [0.357, 0.07, 0.264, 0.47], "tone": "#8a6a4c", "form": "flat", "cast": "none", "role": "opening" },
+    { "id": "desk", "plane": "play", "box": [0, 0.63, 1, 0.28], "tone": "#84583a", "form": { "kind": "plane", "pitch": 60 }, "pattern": { "kind": "boards", "cell": 0.07 }, "cast": "none" },
+    { "id": "tree", "plane": "play", "box": [0.241, 0.29, 0.105, 0.47], "tone": "#2f6b4f", "form": "relief", "cast": "none" },
+    { "id": "lamp", "plane": "play", "box": [0.375, 0.36, 0.1, 0.4], "tone": "#c8a878", "form": "flat", "cast": "none" },
+    { "id": "laptop", "plane": "play", "box": [0.455, 0.52, 0.132, 0.28], "tone": "#8f98a8", "form": "flat", "cast": "none" },
+    { "id": "cd", "plane": "play", "box": [0.675, 0.18, 0.065, 0.18], "tone": "#c8ccd4", "form": "flat", "cast": "none" }
+  ],
+  "light": {
+    "key": { "azimuth": 100, "elevation": 60, "color": "#ffc46b", "intensity": 0.2 },
+    "fill": { "near": 0.24, "far": 0.4 },
+    "haze": { "color": "#16203a", "from": 0, "to": 0.2 },
+    "lamps": [{ "x": 0.46, "y": 0.5, "radius": 0.7, "color": "#ffc46b", "plane": "play" }],
+    "mirrors": []
+  },
+  "motion": [],
+  "regions": [
+    { "name": "tree", "box": [0.241, 0.29, 0.105, 0.47], "shape": "tree" },
+    { "name": "window", "box": [0.357, 0.07, 0.264, 0.47], "shape": "window" },
+    { "name": "laptop", "box": [0.455, 0.52, 0.132, 0.28], "shape": "laptop" },
+    { "name": "cd", "box": [0.675, 0.18, 0.065, 0.18], "shape": "cd" },
+    { "name": "desk", "box": [0.3, 0.66, 0.4, 0.24], "shape": "desk" }
+  ]
+}
