@@ -9,7 +9,7 @@
 .cord svg { display: block; width: 12px; height: 84px; margin: 0 auto 4px; overflow: visible; fill: currentColor; shape-rendering: crispEdges; }
 .cord .grip { fill: var(--ink); }
 .cord .shade { fill: var(--gray); }
-.cord:hover .grip { fill: var(--accent); }
+.cord:is(:hover, :focus-visible) .grip { fill: var(--accent); }
 
 .scene, .pile, .shake, .fall { display: none; }
 
@@ -24,8 +24,8 @@
 [data-season="xmas"] a:hover { color: var(--accent); }
 [data-season="xmas"] .cord .grip { fill: var(--accent); }
 [data-season="xmas"] .cord .shade { fill: #C98F45; }
-[data-season="xmas"] .cord:hover .grip { fill: var(--ink); }
-[data-season="xmas"] .cord:hover .shade { fill: var(--gray); }
+[data-season="xmas"] .cord:is(:hover, :focus-visible) .grip { fill: #FFDFA8; }
+[data-season="xmas"] .cord:is(:hover, :focus-visible) .shade { fill: var(--accent); }
 
 /* Falling snow: behind everything, in front of the background. */
 .snow { position: fixed; z-index: -1; top: 0; left: 0; pointer-events: none; image-rendering: pixelated; }
@@ -46,6 +46,9 @@
   -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--side) calc(100% - var(--side)), transparent), linear-gradient(transparent, #000 var(--fade));
   mask-image: linear-gradient(to right, transparent, #000 var(--side) calc(100% - var(--side)), transparent), linear-gradient(transparent, #000 var(--fade));
 }
+/* Pressing the scene stops and plays it. */
+.scene button { position: absolute; inset: 0; width: min(100%, var(--w)); margin: 0 auto; border: 0; background: none; cursor: pointer; }
+.scene button:focus-visible { outline-offset: -3px; }
 
 /* Light plates: the photos are drawn on white, so they darken into the plate's colour. */
 .plate { position: relative; }
@@ -84,5 +87,13 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .cord.pulled svg { animation: pull 0.16s steps(1); }
+  .sign:has(.shake:hover) .pile { animation: stir 0.32s steps(1); }
 }
 @keyframes pull { 0%, 99% { transform: translateY(4px); } }
+@keyframes stir { 0%, 50% { transform: translateY(-1px); } 25%, 75% { transform: none; } }
+
+/* The browser picks the colours: multiplying into a black plate would hide the photos. */
+@media (forced-colors: active) {
+  [data-season="xmas"] .photo img, [data-season="xmas"] .picks img { mix-blend-mode: normal; }
+  .cord .grip { fill: ButtonText !important; }
+}

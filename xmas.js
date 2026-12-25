@@ -22,37 +22,50 @@
   // ---- falling snow ----
   const sky = document.createElement("canvas");
   sky.className = "snow";
+  sky.ariaHidden = "true";
   const air = sky.getContext("2d");
   const rnd = random(1224);
-  // x and y are 0..1 until the first layout; near flakes are bigger, brighter and faster.
+  // Three depths: the nearer, the fewer, bigger, brighter and faster.
+  const FAR = { size: 2, fall: 1, spread: 0.6, drift: 0.5, color: "#5A698F" };
+  const MID = { size: 3, fall: 2, spread: 1, drift: 1, color: "#93A2C8" };
+  const NEAR = { size: 4, fall: 4, spread: 1, drift: 2, color: "#C9D3E8" };
+  const DEPTHS = [NEAR, FAR, MID, FAR, FAR, MID, FAR, MID];
+  // x and y are 0..1 until the first layout.
   const flakes = Array.from({ length: 90 }, (_, i) => {
-    const near = i % 3 === 0;
-    return { x: rnd(), y: rnd(), size: near ? 3 : 2, fall: near ? 2 + rnd() : 1 + rnd() * 0.6, drift: near ? 1 : 0.5, color: near ? "#8391B6" : "#5A698F" };
+    const depth = DEPTHS[i % DEPTHS.length];
+    return { ...depth, x: rnd(), y: rnd(), fall: depth.fall + rnd() * depth.spread };
   });
   let count = 0, time = 0;
 
   function fitSky() {
     const w = innerWidth, h = innerHeight;
-    if (sky.width === w && sky.height === h && count) return;
+    if (!w || !h || (sky.width === w && sky.height === h && count)) return;
     const kx = count ? w / sky.width : w, ky = count ? h / sky.height : h;
     for (const f of flakes) f.x *= kx, f.y *= ky;
     sky.width = w;
     sky.height = h;
-    count = Math.min(90, Math.max(40, Math.round((w * h) / 16000)));
+    count = Math.min(90, Math.max(40, Math.round((w * h) / 12000)));
+    drawSnow(); // a resized canvas is empty
+  }
+
+  function drawSnow() {
+    air.clearRect(0, 0, sky.width, sky.height);
+    for (const f of flakes.slice(0, count)) {
+      air.fillStyle = f.color;
+      air.fillRect(Math.floor(f.x), Math.floor(f.y), f.size, f.size);
+    }
   }
 
   function snowfall() {
     const { width: w, height: h } = sky;
     time++;
     const wind = Math.sin(time / 97) + 0.6 * Math.sin(time / 41 + 2);
-    air.clearRect(0, 0, w, h);
     for (const f of flakes.slice(0, count)) {
       f.y += f.fall;
       f.x = (f.x + wind * f.drift + w) % w;
       if (f.y > h) f.y = -f.size, f.x = rnd() * w;
-      air.fillStyle = f.color;
-      air.fillRect(Math.floor(f.x), Math.floor(f.y), f.size, f.size);
     }
+    drawSnow();
   }
 
   // ---- lying snow ----
@@ -74,6 +87,7 @@
   function makePile(host, max, seed) {
     const canvas = document.createElement("canvas");
     canvas.className = "pile";
+    canvas.ariaHidden = "true";
     host.append(canvas);
     const pile = { stage: 4, columns: [], canvas };
     pile.draw = () => {
@@ -107,6 +121,7 @@
   shake.setAttribute("aria-label", "눈 털기");
   const fall = document.createElement("canvas");
   fall.className = "fall";
+  fall.ariaHidden = "true";
   sign.append(shake, fall);
   let clumps = [], regrow;
 
@@ -152,7 +167,18 @@
   }
 
   // ---- scenes: the still is in the page, the video joins when the scene comes near ----
-  const scenes = [...document.querySelectorAll(".scene")].map((box) => ({ box, near: false, seen: false, video: null }));
+  const scenes = [...document.querySelectorAll(".scene")].map((box) => {
+    const s = { box, near: false, seen: false, video: null, button: document.createElement("button") };
+    s.button.type = "button";
+    s.button.addEventListener("click", () => (setStopped(s, !s.stopped), runScenes()));
+    box.append(s.button);
+    setStopped(s, false);
+    return s;
+  });
+  function setStopped(s, stopped) {
+    s.stopped = stopped;
+    s.button.ariaLabel = stopped ? "장면 재생" : "장면 멈추기";
+  }
   const watch = (key, rootMargin) => {
     const observer = new IntersectionObserver((entries) => {
       for (const e of entries) scenes.find((s) => s.box === e.target)[key] = e.isIntersecting;
@@ -163,6 +189,7 @@
 
   function runScenes() {
     for (const s of scenes) {
+      s.button.hidden = still.matches;
       if (!isOn() || still.matches) {
         s.video?.remove();
         s.video = null;
@@ -171,11 +198,13 @@
       if (s.near && !s.video) {
         const v = (s.video = document.createElement("video"));
         v.muted = v.loop = v.playsInline = true;
+        v.ariaHidden = "true";
         v.poster = s.box.querySelector("img").src;
         v.src = new URL(s.box.dataset.video, base).href;
-        s.box.append(v);
+        s.button.before(v);
       }
-      if (s.seen && !document.hidden) s.video?.play().catch(() => {}); // refused autoplay leaves the poster
+      // Refused autoplay leaves the poster, and the button then offers to play.
+      if (s.seen && !s.stopped && !document.hidden) s.video?.play().catch((e) => e.name === "NotAllowedError" && setStopped(s, true));
       else s.video?.pause();
     }
   }
@@ -188,7 +217,7 @@
     document.querySelector('meta[name="theme-color"]').content = on ? "#0C1222" : "#ffffff";
     document.querySelector('link[rel="icon"]').href = new URL(on ? "favicon-xmas.svg" : "favicon.svg", base).href;
     if (snowing && !sky.isConnected) document.body.prepend(sky), fitSky();
-    if (!snowing) sky.remove();
+    if (!snowing) sky.remove(), clumps = [], fall.width = 0;
     clearInterval(ticking);
     if (snowing && !document.hidden) ticking = setInterval(() => (snowfall(), dropClumps()), TICK);
     runScenes();
@@ -206,6 +235,14 @@
     cord.classList.add("pulled");
     refresh();
   });
+  // The cord sways once for someone who has never pulled it.
+  setTimeout(() => {
+    try {
+      if (still.matches || localStorage.getItem("season")) return;
+    } catch { return; }
+    const steps = [0, 2, -2, 2, -2, 0].map((x) => ({ transform: `translateX(${x}px)`, easing: "steps(1)" }));
+    cord.firstElementChild.animate(steps, TICK * 8);
+  }, 1000);
   addEventListener("resize", () => sky.isConnected && fitSky());
   document.addEventListener("visibilitychange", refresh);
   still.addEventListener("change", refresh);
