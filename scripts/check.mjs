@@ -133,9 +133,10 @@ try {
       writeFileSync(join(out, file), Buffer.from(data, "base64"));
     };
     const common = async () => {
-      const layout = await run(`({ over: document.documentElement.scrollWidth - innerWidth,
-        cut: [...document.querySelectorAll("h1,h2,p,a,figcaption")].filter((e) => { const r = e.getBoundingClientRect(); return r.left < 0 || r.right > innerWidth + 0.5 || e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== "inline"; }).map((e) => e.textContent) })`);
-      check(layout.over <= 0 && !layout.cut.length, `no sideways scroll, no cut text ${layout.cut}`);
+      // Against the width asked for: on a phone innerWidth grows along with whatever sticks out.
+      const layout = await run(`({ wide: document.documentElement.scrollWidth,
+        cut: [...document.querySelectorAll("h1,h2,p,a,figcaption")].filter((e) => { const r = e.getBoundingClientRect(); return r.left < 0 || r.right > ${width} + 0.5 || e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== "inline"; }).map((e) => e.textContent) })`);
+      check(layout.wide === width && !layout.cut.length, `no sideways scroll, no cut text (${layout.wide} of ${width}) ${layout.cut}`);
       // Text must come from the bundled fonts only: a fallback means a character is missing from them.
       const { root: doc } = await page("DOM.getDocument");
       const { nodeIds } = await page("DOM.querySelectorAll", { nodeId: doc.nodeId, selector: "h1,h2,p,a,figcaption" });
@@ -309,6 +310,16 @@ try {
     await finish();
   }
 
+  // The smallest screens, before anything is pressed.
+  async function narrow(width) {
+    for (const url of ["/", "/no/such/page"]) for (const season of ["xmas", "off"]) {
+      const { check, run, common, finish } = await open({ name: `${width}x568 ${season} ${url}`, width, height: 568, season, url });
+      await common();
+      check(await run(`[...document.querySelectorAll("canvas")].every((c) => c.hasAttribute("width") && c.hasAttribute("height"))`), "no canvas is left at its default size");
+      await finish();
+    }
+  }
+
   // After the season: the attribute is gone from the HTML, and the switch still keeps both choices.
   async function afterSeason(url) {
     const { check, run, reload, finish } = await open({ name: `1280x800 without the attribute, ${url}`, width: 1280, height: 800, url });
@@ -337,7 +348,7 @@ try {
 
   const sizes = [[360, 780], [768, 1024], [1280, 800]];
   await Promise.all(sizes.map(([w, h]) => wholePage(w, h, "xmas")));
-  await Promise.all([...sizes.map(([w, h]) => wholePage(w, h, "off")), reducedMotion(), missing(), afterSeason("/?after"), afterSeason("/no/such/page?after")]);
+  await Promise.all([...sizes.map(([w, h]) => wholePage(w, h, "off")), reducedMotion(), missing(), narrow(320), narrow(280), afterSeason("/?after"), afterSeason("/no/such/page?after")]);
 } finally {
   chrome.kill();
   await exited;
