@@ -4,7 +4,9 @@
   const base = new URL(".", document.currentScript.src);
   const cord = document.querySelector(".cord");
   const sign = document.querySelector(".sign");
-  const still = matchMedia("(prefers-reduced-motion: reduce)");
+  // Read only when it changes: Chrome drops the change event if .matches is read just before it.
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  let still = reduced.matches;
   const isOn = () => root.dataset.season === "xmas";
 
   const TICK = 80; // ms between steps, 12.5 a second: the snow hops instead of gliding
@@ -135,7 +137,7 @@
   }
   shake.addEventListener("click", () => {
     clearTimeout(regrow);
-    if (still.matches) {
+    if (still) {
       setStage(0);
       regrow = setTimeout(setStage, 400, 4);
       return;
@@ -189,8 +191,8 @@
 
   function runScenes() {
     for (const s of scenes) {
-      s.button.hidden = still.matches;
-      if (!isOn() || still.matches) {
+      s.button.hidden = still;
+      if (!isOn() || still) {
         s.video?.remove();
         s.video = null;
         continue;
@@ -212,7 +214,7 @@
   // ---- on and off ----
   let ticking;
   function refresh() {
-    const on = isOn(), snowing = on && !still.matches;
+    const on = isOn(), snowing = on && !still;
     cord.setAttribute("aria-pressed", on);
     document.querySelector('meta[name="theme-color"]').content = on ? "#0C1222" : "#ffffff";
     document.querySelector('link[rel="icon"]').href = new URL(on ? "favicon-xmas.svg" : "favicon.svg", base).href;
@@ -238,14 +240,14 @@
   // The cord sways once for someone who has never pulled it.
   setTimeout(() => {
     try {
-      if (still.matches || localStorage.getItem("season")) return;
+      if (still || localStorage.getItem("season")) return;
     } catch { return; }
     const steps = [0, 2, -2, 2, -2, 0].map((x) => ({ transform: `translateX(${x}px)`, easing: "steps(1)" }));
     cord.firstElementChild.animate(steps, TICK * 8);
   }, 1000);
   addEventListener("resize", () => sky.isConnected && fitSky());
   document.addEventListener("visibilitychange", refresh);
-  still.addEventListener("change", refresh);
+  reduced.addEventListener("change", () => ((still = reduced.matches), refresh()));
   watch("near", "300px 0px");
   watch("seen", "0px");
   refresh();
