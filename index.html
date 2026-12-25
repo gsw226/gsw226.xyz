@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>강상우</title>
+<meta name="description" content="맥 앱이랑 웹을 만드는 학생 개발자 강상우의 페이지예요.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/title.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="row">
+  <svg class="mark" viewBox="0 0 539 445" aria-hidden="true"><path d="M0 0H539V445H425V105H0Z"/></svg>
+  <div>
+    <h1>필요한 게 없으면 만들어요</h1>
+    <p>강상우. 맥 앱이랑 웹을 만드는 학생 개발자예요.</p>
+  </div>
+</header>
+
+<main>
+  <section class="row" aria-labelledby="deck">
+    <h2 id="deck">Deck</h2>
+    <div>
+      <p>듣고 있는 노래의 앨범을 CD로 만들어 돌려 주는 맥용 CD 플레이어예요. 버튼을 누르고, 문을 열고, CD를 꺼낼 수 있어요.</p>
+      <p>혼자 쓰려고 만든 앱이에요.</p>
+    </div>
+    <figure class="wide">
+      <img id="photo" src="images/deck-1.webp" width="1600" height="800" alt="은색 판에 CD 여섯 장이 나란히 꽂힌 가로로 긴 플레이어">
+      <figcaption id="caption" aria-live="polite">CD 여섯 장을 나란히 꽂는 플레이어</figcaption>
+    </figure>
+    <div class="wide picks" role="group" aria-label="플레이어 고르기">
+      <button type="button" aria-pressed="true" data-photo="images/deck-1.webp" data-alt="은색 판에 CD 여섯 장이 나란히 꽂힌 가로로 긴 플레이어"><img src="images/deck-1-small.webp" width="400" height="200" alt="CD 여섯 장을 나란히 꽂는 플레이어"></button>
+      <button type="button" aria-pressed="false" data-photo="images/deck-2.webp" data-alt="양쪽 유리문이 열려 있고 가운데에 CD와 카세트 자리가 있는 플레이어"><img src="images/deck-2-small.webp" width="400" height="200" alt="유리문이 양쪽으로 열리는 플레이어"></button>
+      <button type="button" aria-pressed="false" data-photo="images/deck-3.webp" data-alt="검은 스피커 사이에 CD와 카세트 자리가 있는 가로로 긴 플레이어"><img src="images/deck-3-small.webp" width="400" height="200" alt="스피커가 양옆에 붙은 플레이어"></button>
+      <button type="button" aria-pressed="false" data-photo="images/deck-4.webp" data-alt="검은 네모판 아래쪽에 CD와 버튼이 있고 둥근 받침에 선 플레이어"><img src="images/deck-4-small.webp" width="400" height="200" alt="둥근 받침 위에 세우는 플레이어"></button>
+      <button type="button" aria-pressed="false" data-photo="images/deck-5.webp" data-alt="CD가 겉으로 드러나 있고 아래로 줄이 늘어진 흰색 네모 플레이어"><img src="images/deck-5-small.webp" width="400" height="200" alt="줄을 당겨 켜는 벽걸이 플레이어"></button>
+      <button type="button" aria-pressed="false" data-photo="images/deck-6.webp" data-alt="뚜껑의 작은 창으로 CD가 보이고 앞쪽에 버튼과 화면이 있는 검은색 플레이어"><img src="images/deck-6-small.webp" width="400" height="200" alt="들고 다니는 작은 플레이어"></button>
+    </div>
+  </section>
+
+  <section class="row" aria-labelledby="earmark">
+    <h2 id="earmark">Earmark</h2>
+    <div>
+      <p>앱마다 소리가 나갈 곳과 음량을 따로 정하는 맥 메뉴 막대 앱이에요. 브라우저는 스피커에서 작게, 통화는 이어폰에서 크게 들을 수 있어요.</p>
+      <p><a href="https://github.com/gsw226/earmark">GitHub에서 Earmark 보기</a></p>
+    </div>
+  </section>
+
+  <section class="row" aria-labelledby="roster">
+    <h2 id="roster">roster</h2>
+    <div>
+      <p>Claude Code 에이전트를 캐릭터로 보여 주는 맥 앱이에요. 누가 일하고 있고 누가 답을 기다리는지 바로 보여요.</p>
+      <p>혼자 쓰려고 만든 앱이에요.</p>
+    </div>
+    <figure class="wide">
+      <picture>
+        <source media="(max-width: 767px)" srcset="images/roster-narrow.webp" width="1120" height="1728">
+        <img class="screen" src="images/roster.webp" width="1920" height="1556" loading="lazy" alt="roster 화면. 위에는 일하는 팀이 행성과 코끼리 캐릭터로 있고, 아래에는 곰, 문어, 코알라 캐릭터가 맡은 일과 상태가 줄마다 적혀 있다.">
+      </picture>
+      <figcaption>화면 속 작업은 지어낸 내용이에요.</figcaption>
+    </figure>
+  </section>
+
+  <section class="row" aria-labelledby="harmony">
+    <h2 id="harmony">Harmony</h2>
+    <div>
+      <p>대화에서 일정을 찾아 주고 욕설을 걸러 주는 협업 서비스예요.</p>
+      <p>팀 프로젝트로 만들었어요.</p>
+    </div>
+  </section>
+</main>
+
+<footer class="row">
+  <svg class="mark" viewBox="0 0 539 445" aria-hidden="true"><path d="M0 0H539V445H425V105H0Z"/></svg>
+  <p><a href="https://github.com/gsw226">github.com/gsw226</a></p>
+</footer>
+<script src="main.js"></script>
+</body>
+</html>
