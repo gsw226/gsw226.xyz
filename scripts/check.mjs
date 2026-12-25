@@ -14,11 +14,13 @@ const out = resolve(process.argv[2] ?? join(tmpdir(), "page-shots"));
 mkdirSync(out, { recursive: true });
 const types = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml", ".webp": "image/webp", ".png": "image/png", ".mp4": "video/mp4", ".woff2": "font/woff2" };
 const server = createServer((req, res) => {
-  const path = new URL(req.url, "http://localhost").pathname;
+  const { pathname: path, search } = new URL(req.url, "http://localhost");
   // Like GitHub Pages: 404.html for anything missing, and byte ranges for video.
   const file = join(root, path === "/" ? "index.html" : path);
   const found = existsSync(file) && extname(file);
-  const body = readFileSync(found ? file : join(root, "404.html"));
+  let body = readFileSync(found ? file : join(root, "404.html"));
+  // The page as it is after the season, when the README's one attribute is gone.
+  if (search === "?after") body = Buffer.from(body.toString().replace(' data-season="xmas"', ""));
   const head = { "content-type": types[found ? extname(file) : ".html"] ?? "application/octet-stream", "accept-ranges": "bytes" };
   const range = found && /^bytes=(\d+)-(\d*)$/.exec(req.headers.range ?? "");
   if (!range) return res.writeHead(found ? 200 : 404, head).end(body);
@@ -31,7 +33,8 @@ const origin = `http://127.0.0.1:${server.address().port}`;
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const profile = mkdtempSync(join(tmpdir(), "page-check-"));
 const chrome = spawn(process.env.CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-  ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "--no-first-run", "--hide-scrollbars", "--mute-audio", "about:blank"], { stdio: "ignore" });
+  ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "--no-first-run", "--hide-scrollbars", "--mute-audio",
+    "--disable-backgrounding-occluded-windows", "--disable-renderer-backgrounding", "about:blank"], { stdio: "ignore" }); // pages lie over each other and must all keep drawing
 const exited = new Promise((ok) => chrome.once("exit", ok));
 let failed = 0;
 
@@ -78,13 +81,25 @@ try {
       if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description);
       return r.result.value;
     };
-    const errors = [], bad = [], outside = [], urls = new Map(), got = new Map();
+    // Waits until an expression in the page, or a function here, is true. False after 10 s.
+    const until = async (test) => {
+      for (const end = Date.now() + 10_000; Date.now() < end; await sleep(40)) {
+        if (await (typeof test === "string" ? run(test).catch(() => false) : test())) return true;
+      }
+      lines.push(`     gave up waiting for ${String(test).slice(0, 90)}`);
+      return false;
+    };
+    // Waits on the page's own clock: any shorter timer of the page has had its turn by then, however busy the computer is.
+    const pageTime = (ms) => run(`new Promise((ok) => setTimeout(ok, ${ms}))`);
+    const errors = [], bad = [], outside = [], urls = new Map(), got = new Map(), loading = new Set();
     let bytes = 0;
     listeners.set(sessionId, ({ method, params: p }) => {
       if (method === "Runtime.exceptionThrown") errors.push(p.exceptionDetails.exception?.description ?? p.exceptionDetails.text);
       if (method === "Runtime.consoleAPICalled" && p.type === "error") errors.push("console.error");
       if (method === "Log.entryAdded" && p.entry.level === "error" && p.entry.url !== origin + url) errors.push(`${p.entry.text} ${p.entry.url}`);
       if (method === "Network.requestWillBeSent") urls.set(p.requestId, p.request.url);
+      if (method === "Network.requestWillBeSent" && !p.request.url.endsWith(".mp4")) loading.add(p.requestId);
+      if (method === "Network.loadingFinished" || method === "Network.loadingFailed") loading.delete(p.requestId);
       if (method === "Network.requestWillBeSent" && !p.request.url.startsWith(origin)) outside.push(p.request.url);
       if (method === "Network.responseReceived") got.set(p.response.url.slice(origin.length), p.response.status);
       if (method === "Network.responseReceived" && p.response.status >= 400 && p.type !== "Document") bad.push(p.response.url);
@@ -95,13 +110,18 @@ try {
     for (const d of ["Runtime", "Log", "Network", "Page", "DOM", "CSS"]) await page(`${d}.enable`);
     await page("Emulation.setFocusEmulationEnabled", { enabled: true });
     await page("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: width < 768 ? 3 : 2, mobile: width < 768 });
-    await page("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: reduce ? "reduce" : "no-preference" }] });
+    const motion = (value) => page("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value }] });
+    await motion(reduce ? "reduce" : "no-preference");
+    // Notes when the cord is moved by a script, and through which positions.
+    await page("Page.addScriptToEvaluateOnNewDocument", { source: `window.sways = []; const animate = Element.prototype.animate;
+      Element.prototype.animate = function (frames, options) { if (this.closest(".cord")) sways.push({ at: performance.now(), frames }); return animate.call(this, frames, options); };` });
     if (season === "off") await page("Page.addScriptToEvaluateOnNewDocument", { source: `if (!sessionStorage.seeded) { sessionStorage.seeded = 1; localStorage.setItem("season", "off"); }` });
     const settle = async () => {
-      for (let i = 0; i < 100 && !(await run("document.readyState === 'complete' && location.href !== 'about:blank'").catch(() => false)); i++) await sleep(50);
-      await run("document.fonts.ready.then(() => 0)");
-      await sleep(300);
+      await until("document.readyState === 'complete' && location.href !== 'about:blank' && !window.leaving");
+      await run("document.fonts.ready.then(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(() => ok()))))");
+      await until(() => !loading.size);
     };
+    const reload = async () => (await run("window.leaving = true, location.reload()"), await settle());
     await page("Page.navigate", { url: origin + url });
     await settle();
 
@@ -136,15 +156,19 @@ try {
       console.log(lines.join("\n"));
       await send("Target.disposeBrowserContext", { browserContextId });
     };
-    return { check, page, run, press, shoot, common, finish, settle, got, bytes: () => bytes };
+    return { check, run, until, pageTime, press, shoot, common, finish, reload, motion, got, bytes: () => bytes };
   }
+
+  const STATE = `[document.documentElement.dataset.season ?? "off", localStorage.getItem("season"), document.querySelector(".cord").getAttribute("aria-pressed")].join()`;
+  // How many dots of a canvas are painted.
+  const dots = (selector) => `(() => { const c = document.querySelector("${selector}"); return c.width && c.getContext("2d").getImageData(0, 0, c.width, c.height).data.filter((v, i) => i % 4 === 3 && v).length; })()`;
 
   async function wholePage(width, height, season) {
     const xmas = season === "xmas", tag = `${width}-${xmas ? "xmas" : "plain"}`;
-    const { check, run, press, shoot, common, finish, settle, got, bytes } = await open({ name: `${width}x${height} ${season}`, width, height, season });
+    const { check, run, until, pageTime, press, shoot, common, finish, reload, got, bytes } = await open({ name: `${width}x${height} ${season}`, width, height, season });
     check(bytes() < 1e6, `first load without video ${Math.round(bytes() / 1000)} kB`);
     await common();
-    check(await run(`[...document.images].every((i) => i.alt || i.closest("[role=img][aria-label]"))`), "every image has a description");
+    check(await run(`[...document.images].every((i) => i.alt)`), "every image has a description");
 
     if (xmas) {
       const scenes = await run(`[...document.querySelectorAll(".scene")].map((s) => { const i = s.querySelector("img").getBoundingClientRect(); return [i.width, i.height, i.left]; })`);
@@ -154,29 +178,57 @@ try {
       const hash = `document.querySelector(".snow").toDataURL()`;
       for (const [i, clip] of ["hero", "lamp"].entries()) {
         await run(`document.querySelectorAll(".scene")[${i}].scrollIntoView({ block: "center" })`);
-        await sleep(900);
-        check((await run(playing))[i], `${clip} plays on screen`);
+        check(await until(`${playing}[${i}]`), `${clip} plays on screen`);
         check(got.get(`/pixel/${clip}.png`) === 200 && [200, 206].includes(got.get(`/pixel/${clip}.mp4`)), `${clip} still and video load`);
       }
-      check((await run(playing))[0] === false, "hero pauses off screen");
+      check(await until(`${playing}[0] === false`), "hero pauses off screen");
+      check(await run(`[...document.querySelectorAll("canvas, video")].every((e) => e.closest("[aria-hidden=true]"))`), "canvases and videos are hidden from screen readers");
       const before = await run(hash);
-      await sleep(200);
-      check(before !== (await run(hash)), "snow moves");
+      check(await until(`${JSON.stringify(before)} !== ${hash}`), "snow moves");
+      const resized = await run(`(() => {
+        const filled = (w) => { Object.defineProperty(window, "innerWidth", { configurable: true, value: w }); dispatchEvent(new Event("resize")); return ${dots(".snow")}; };
+        const real = innerWidth, seen = [filled(real - 40), filled(0), filled(real)];
+        return seen;
+      })()`);
+      check(resized.every((n) => n > 100), `snow stays through a resize and an empty window (${resized} dots)`);
       const pretend = (hidden) => run(`Object.defineProperty(document, "hidden", { configurable: true, get: () => ${hidden} }), document.dispatchEvent(new Event("visibilitychange"))`);
       await pretend(true);
       const frozen = await run(hash);
-      await sleep(300);
+      await pageTime(300);
       check(frozen === (await run(hash)) && !(await run(playing)).includes(true), "snow and video stop in a hidden tab");
       await pretend(false);
-      await sleep(300);
-      check(frozen !== (await run(hash)) && (await run(playing))[1], "and go on when it is shown again");
+      check(await until(`${JSON.stringify(frozen)} !== ${hash} && ${playing}[1]`), "and go on when it is shown again");
       await shoot(`${tag}-end.png`);
+
+      // Stopping a scene by keyboard: it stays stopped when it leaves the screen and comes back.
+      const button = `document.querySelector(".scene button")`, name = `${button}?.getAttribute("aria-label")`;
+      await run(`${button}?.focus()`);
+      const names = [await run(name)];
+      await until(`${playing}[0]`);
+      await press("Enter");
+      const stopped = await until(`${playing}[0] === false`);
+      names.push(await run(name));
+      await run("scrollTo(0, document.body.scrollHeight)");
+      await until(`${playing}[1]`);
+      await run(`document.querySelector(".scene").scrollIntoView({ block: "center" })`);
+      await until(`${playing}[1] === false`);
+      const stays = !(await run(playing))[0] && (await run("localStorage.length")) === 0;
+      await press(" ");
+      const again = await until(`${playing}[0]`);
+      names.push(await run(name));
+      check(stopped && stays && again && names.join() === "장면 멈추기,장면 재생,장면 멈추기", `scene stops and plays by keyboard (${names})`);
+      await run("document.body.tabIndex = -1, document.body.focus(), document.body.removeAttribute('tabindex')"); // Tab starts from the top again
     } else {
       check(await run(`!document.querySelector(".snow, .scene video") && [...document.querySelectorAll(".scene, .pile, .shake")].every((e) => !e.getClientRects().length)`), "nothing seasonal shows");
       await run("scrollTo(0, document.body.scrollHeight)");
-      await sleep(300);
-      check(![...got.keys()].some((u) => u.startsWith("/pixel/")), "scenes are not loaded");
     }
+
+    // The cord sways once, for a first visit only.
+    if (xmas) await until("sways.length");
+    else await until("performance.now() > 1500"), await pageTime(0);
+    const sways = await run("sways");
+    if (xmas) check(sways.length === 1 && sways[0].at > 900 && sways[0].frames.length <= 7 && sways[0].frames.every((f) => Math.abs(parseFloat(/\((.*)\)/.exec(f.transform)?.[1] ?? 0)) <= 2), `cord sways once on a first visit, after ${Math.round(sways[0]?.at)} ms`);
+    else check(!sways.length, "cord hangs still for someone who has chosen before");
     await run("scrollTo(0, 0)");
     await shoot(`${tag}-top.png`);
 
@@ -185,24 +237,23 @@ try {
     let picks = 0;
     for (let i = 0; i < total; i++) {
       await press("Tab");
-      const at = await run(`(() => { const e = document.activeElement; return { photo: !!e.dataset.photo, name: e.href ?? e.dataset.photo ?? e.getAttribute("aria-label"), ring: getComputedStyle(e).outlineStyle }; })()`);
+      const at = await run(`(() => { const e = document.activeElement; return { photo: !!e.dataset.photo, index: [...document.querySelectorAll("a,button")].indexOf(e), name: e.href ?? e.dataset.photo ?? e.getAttribute("aria-label"), ring: getComputedStyle(e).outlineStyle }; })()`);
       if (at.ring === "none") check(false, `no focus ring on ${at.name}`);
-      stops.push(at.name);
+      stops.push(at.index);
       if (at.name === "눈 털기") {
-        const snow = `(() => { const c = document.querySelector(".sign .pile"); return c.getContext("2d").getImageData(0, 0, c.width, c.height).data.filter((v, i) => i % 4 === 3 && v).length; })()`;
+        const snow = dots(".sign .pile");
         const full = await run(snow);
         await press("Enter");
         const none = await run(snow);
-        await sleep(250);
+        await until(`${dots(".fall")} > 0`);
         await shoot(`${tag}-shake.png`);
-        await sleep(5000);
+        await until(`${snow} > 0`);
         const some = await run(snow);
         check(full > 20 && none === 0 && some > 0 && some < full, `snow shaken off by keyboard, lying again bit by bit (${full}, ${none}, ${some} dots)`);
       }
       if (!at.photo) continue;
       await press(picks % 2 ? "Enter" : " ");
-      await sleep(350);
-      const shown = await run(`(() => { const p = document.getElementById("photo"), on = document.querySelectorAll('.picks [aria-pressed="true"]');
+      const shown = await until(`(() => { const p = document.getElementById("photo"), on = document.querySelectorAll('.picks [aria-pressed="true"]');
         return p.complete && p.naturalWidth === 1600 && getComputedStyle(p).opacity === "1" && on.length === 1 && on[0] === document.activeElement
           && p.src === new URL(on[0].dataset.photo, location).href && p.alt === on[0].dataset.alt && document.getElementById("caption").textContent === on[0].firstElementChild.alt; })()`);
       if (shown) picks++;
@@ -212,41 +263,65 @@ try {
     check(picks === 6, `${picks} of 6 photos chosen by keyboard`);
 
     await run(`document.activeElement.blur(); document.querySelector(".picks button").click(); scrollTo(0, document.body.scrollHeight)`);
-    await sleep(500);
+    check(await until(`[...document.images].every((i) => !i.getClientRects().length || i.complete && i.naturalWidth) && getComputedStyle(document.getElementById("photo")).opacity === "1"`), "all images loaded");
     await shoot(`${tag}.png`, true);
-    check(await run(`[...document.images].every((i) => !i.getClientRects().length || i.complete && i.naturalWidth)`), "all images loaded");
+    if (!xmas) check(![...got.keys()].some((u) => u.startsWith("/pixel/")), "scenes are not loaded");
 
     // The switch, by keyboard, and what is left of it after a reload.
-    const state = `[document.documentElement.dataset.season ?? "off", localStorage.getItem("season"), document.querySelector(".cord").getAttribute("aria-pressed")].join()`;
     const [here, there] = xmas ? ["xmas,xmas,true", "off,off,false"] : ["off,off,false", "xmas,xmas,true"];
     await run(`document.querySelector(".cord").focus()`);
     await press(" ");
-    const flipped = await run(state);
-    await run("location.reload()");
-    await sleep(200);
-    await settle();
-    const kept = await run(state);
+    const flipped = await run(STATE);
+    await reload();
+    const kept = await run(STATE);
     await run(`document.querySelector(".cord").focus()`);
     await press("Enter");
-    check(flipped === there && kept === there && (await run(state)) === here, `switch flips, is kept after a reload, flips back (${flipped} / ${kept})`);
+    check(flipped === there && kept === there && (await run(STATE)) === here, `switch flips, is kept after a reload, flips back (${flipped} / ${kept})`);
     const size = await run(`(({ width, height }) => [width, height])(document.querySelector(".cord").getBoundingClientRect())`);
     check(Math.min(...size) >= 44, `switch is ${size.join("x")}`);
     await finish();
   }
 
   async function reducedMotion() {
-    const { check, run, press, finish, got } = await open({ name: "768x1024 xmas, reduced motion", width: 768, height: 1024, reduce: true });
-    for (const i of [0, 1]) await run(`document.querySelectorAll(".scene")[${i}].scrollIntoView()`), await sleep(400);
-    check(got.get("/pixel/hero.png") === 200 && got.get("/pixel/lamp.png") === 200, "stills load");
-    check(![...got.keys()].some((u) => u.endsWith(".mp4")), "no video is requested");
-    check(await run(`!document.querySelector(".snow, video")`), "no snow, no video");
+    const { check, run, until, pageTime, motion, finish, got } = await open({ name: "768x1024 xmas, reduced motion", width: 768, height: 1024, reduce: true });
+    const stills = [];
+    for (const [i, clip] of ["hero", "lamp"].entries()) {
+      await run(`document.querySelectorAll(".scene")[${i}].scrollIntoView()`);
+      stills.push(await until(() => got.get(`/pixel/${clip}.png`) === 200));
+    }
+    check(!stills.includes(false), "stills load");
     check(await run(`getComputedStyle(document.getElementById("photo")).transitionDuration`) === "0s", "no fade between photos");
-    const stage = `document.querySelector(".sign .pile").getContext("2d").getImageData(8, 4, 1, 1).data[3]`;
-    await run(`document.querySelector(".shake").focus()`);
-    await press("Enter");
-    const gone = await run(stage);
-    await sleep(600);
-    check(gone === 0 && (await run(stage)) === 255, "shaken snow goes and comes back at once");
+    const pile = dots(".sign .pile"), full = await run(pile);
+    const gone = await run(`document.querySelector(".shake").click(), ${pile}`);
+    check(gone === 0 && (await until(`${pile} === ${full}`)), "shaken snow goes and comes back at once");
+    await until("performance.now() > 1500");
+    await pageTime(0);
+    check(await run("!sways.length"), "cord hangs still");
+    check(![...got.keys()].some((u) => u.endsWith(".mp4")), "no video is requested");
+    check(await run(`!document.querySelector(".snow, video") && [...document.querySelectorAll(".scene button")].every((b) => !b.getClientRects().length)`), "no snow, no video, no button for it");
+
+    // Turned on while snow is falling off the sign.
+    await run("scrollTo(0, 0)");
+    await motion("no-preference");
+    await until(`!!document.querySelector(".snow")`);
+    await run(`document.querySelector(".shake").click()`);
+    const flying = await until(`${dots(".fall")} > 0`);
+    await motion("reduce");
+    await until(`!document.querySelector(".snow")`);
+    check(flying && (await run(dots(".fall"))) === 0, "falling clumps go when motion is turned off");
+    await finish();
+  }
+
+  // After the season: the attribute is gone from the HTML, and the switch still keeps both choices.
+  async function afterSeason(url) {
+    const { check, run, reload, finish } = await open({ name: `1280x800 without the attribute, ${url}`, width: 1280, height: 800, url });
+    const seen = [await run(STATE)];
+    for (let i = 0; i < 2; i++) {
+      await run(`document.querySelector(".cord").click()`);
+      await reload();
+      seen.push(await run(STATE));
+    }
+    check(seen.join(" ") === "off,,false xmas,xmas,true off,off,false", `both choices are kept after a reload (${seen.join(" ")})`);
     await finish();
   }
 
@@ -265,7 +340,7 @@ try {
 
   const sizes = [[360, 780], [768, 1024], [1280, 800]];
   await Promise.all(sizes.map(([w, h]) => wholePage(w, h, "xmas")));
-  await Promise.all([...sizes.map(([w, h]) => wholePage(w, h, "off")), reducedMotion(), missing()]);
+  await Promise.all([...sizes.map(([w, h]) => wholePage(w, h, "off")), reducedMotion(), missing(), afterSeason("/?after"), afterSeason("/no/such/page?after")]);
 } finally {
   chrome.kill();
   await exited;
