@@ -11,7 +11,7 @@
 <meta property="og:image" content="https://gsw226.xyz/og.png">
 <meta property="og:url" content="https://gsw226.xyz/">
 <meta name="twitter:card" content="summary_large_image">
-<script>try { if (localStorage.getItem("season") === "off") document.documentElement.removeAttribute("data-season"); } catch {}</script>
+<script>try { const season = localStorage.getItem("season"); if (season) document.documentElement.dataset.season = season; } catch {}</script>
 <link rel="icon" href="favicon-xmas.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/title.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">

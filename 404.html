@@ -6,7 +6,7 @@
 <title>여긴 아무것도 없어요</title>
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0C1222">
-<script>try { if (localStorage.getItem("season") === "off") document.documentElement.removeAttribute("data-season"); } catch {}</script>
+<script>try { const season = localStorage.getItem("season"); if (season) document.documentElement.dataset.season = season; } catch {}</script>
 <!-- This page answers at any address, so its paths start from the root. -->
 <link rel="icon" href="/favicon-xmas.svg" type="image/svg+xml">
 <link rel="preload" href="/fonts/title.woff2" as="font" type="font/woff2" crossorigin>
