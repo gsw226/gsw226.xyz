@@ -1,7 +1,7 @@
 // Everything that stands still, painted once as unlit material (the engine lights it).
 import { PixelBuf, paintSurface, shapeRect, shapePoly, shapeEllipse, shapeProfile, shapeCurve, formFlat, formPlane, formRound,
   formBevel, formRidged, patternOf, patternSum, bakeOcclusion, hash2 } from './engine/pixelcore.js';
-import { R, SKY, OUT, BULB, SCREEN, GLOW, SNOW } from './colors.js';
+import { R, SKY, OUT, BULB, SCREEN, GLOW, SNOW, SUN, DAY } from './colors.js';
 
 export const W = 560, H = 200;
 // depths, far to near
@@ -34,7 +34,7 @@ export function paintBlocks(pb) {
     pb.rect(x + 6 + (i * 5) % 9, y - 4, 5, 4, OUT[1]).rect(x + 6 + (i * 5) % 9, y - 5, 5, 1, OUT[3]);
     for (let j = 0; j < 7; j++) for (let k = 0; k * 5 + 5 < w - 3; k++) {
       const lit = rnd(i * 31 + k, j, 9) > 0.87;
-      pb.rect(x + 5 + k * 5, y + 5 + j * 6, 2, 3, lit ? (rnd(k, j, 3) > 0.4 ? BULB.warm[2] : BULB.warm[1]) : OUT[2]);
+      pb.rect(x + 5 + k * 5, y + 5 + j * 6, 2, 3, lit && !DAY ? (rnd(k, j, 3) > 0.4 ? BULB.warm[2] : BULB.warm[1]) : OUT[2]);
     }
   });
 }
@@ -53,7 +53,8 @@ export function paintRoofs(pb) {
     }
     const s = i === 1 ? -1 : 1, x = cx + s * 13;
     pb.rect(x, top - 6, 7, 14, OUT[1]).rect(x + 5, top - 6, 2, 14, OUT[2]).rect(x - 1, top - 8, 9, 3, OUT[5]).rect(x, top - 9, 7, 1, OUT[6]);
-    pb.rect(cx - 4, top + 13, 8, 8, BULB.warm[1]).rect(cx - 3, top + 14, 6, 6, GLOW).rect(cx, top + 13, 1, 8, OUT[1]).rect(cx - 4, top + 16, 8, 1, OUT[1]);
+    const [pane, glass] = DAY ? [0x7d95b8, 0x647da3] : [BULB.warm[1], GLOW];
+    pb.rect(cx - 4, top + 13, 8, 8, pane).rect(cx - 3, top + 14, 6, 6, glass).rect(cx, top + 13, 1, 8, OUT[1]).rect(cx - 4, top + 16, 8, 1, OUT[1]);
   });
 }
 
@@ -174,8 +175,8 @@ function tree(pb) {
   // the star
   const sy = top - 1, star = [];
   for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 2.8 : 7; star.push([cx + 0.5 + Math.cos(a) * r, sy + Math.sin(a) * r]); }
-  pb.brush({ z: 0.42, emis: 100, nx: 0, ny: 0, mat: null, ztest: true }).poly(star, BULB.warm[2]);
-  pb.rect(cx - 1, sy - 2, 3, 3, BULB.warm[3]);
+  pb.brush({ z: 0.42, emis: DAY ? 0 : 100, nx: 0, ny: 0, mat: null, ztest: true }).poly(star, DAY ? R.orange[3] : BULB.warm[2]);
+  pb.rect(cx - 1, sy - 2, 3, 3, DAY ? R.orange[4] : BULB.warm[3]);
   pb.brush({ emis: 0 });
 }
 
@@ -198,7 +199,7 @@ function gift(pb, x, y, w, h, d, paper, ribbon) {
 }
 
 function lamp(pb) {
-  const M = R.metal;
+  const M = DAY ? R.metal.map((_, i) => R.metal[Math.max(0, i - 2)]) : R.metal;  // by day it stands against the light
   surf(pb, shapeEllipse(219, 153, 13, 4), round({ of: 'dome' }), M, 3, Z.mid);
   surf(pb, shapeEllipse(219, 150, 11, 3.4), round({ of: 'dome' }), M, 4, Z.mid - 0.004);
   const arm = (a, b, w, z) => { const s = shapeCurve([a, b], { width: w }); surf(pb, s, formBevel(s, { profile: 'ridge' }), M, 4, z); };
@@ -207,11 +208,12 @@ function lamp(pb) {
   for (const [x, y, r] of [[209, 112, 4], [219, 149, 3], [244, 77, 3]]) surf(pb, shapeEllipse(x, y, r, r), round({ of: 'sphere' }), M, 5, Z.mid - 0.014);
   // the shade: a bell, open below, its rim an ellipse where the bulb shows
   const s = shapeProfile(LAMP.x, 71, 22, (t) => 4 + 13 * Math.pow(t, 0.75));
-  surf(pb, s, round({ of: 'cone', light: [0.4, 1] }), R.cream, 3, Z.front, { emis: 22, pattern: (F) => (F.y < 74 ? -2 : F.y < 79 ? -1 : 0) });
+  surf(pb, s, round({ of: 'cone', light: [0.4, 1] }), R.cream, DAY ? 2 : 3, Z.front, { emis: DAY ? 0 : 22, pattern: (F) => (F.y < 74 ? -2 : F.y < 79 ? -1 : 0) });
   box(pb, LAMP.x - 3, 67, 6, 5, M, 4, Z.front - 0.02);
-  pb.brush({ z: Z.front - 0.006, emis: 105, nx: 0, ny: 0, mat: null });
-  pb.ellipse(LAMP.x, 93, 17, 3.2, BULB.warm[2]);
-  pb.brush({ emis: 100, z: Z.front - 0.008 }).ellipse(LAMP.x, 94, 8, 2, BULB.warm[3]);
+  // by day the bulb is off: the inside of the shade is in its own shadow
+  pb.brush({ z: Z.front - 0.006, emis: DAY ? 0 : 105, nx: 0, ny: 0, mat: null });
+  pb.ellipse(LAMP.x, 93, 17, 3.2, DAY ? R.cream[1] : BULB.warm[2]);
+  pb.brush({ emis: DAY ? 0 : 100, z: Z.front - 0.008 }).ellipse(LAMP.x, 94, 8, 2, DAY ? R.cream[3] : BULB.warm[3]);
   pb.brush({ emis: 0, z: Z.front - 0.01 });
   for (let x = -17; x < 17; x++) { const y = Math.round(93 - 3.2 * Math.sqrt(1 - (x / 17.2) ** 2)); pb.put(LAMP.x + x, y, R.cream[5]); }
 }
@@ -272,7 +274,7 @@ function books(pb) {
   pb.brush({ z: Z.mid - 0.05, emis: 0, nx: 0, ny: 0, mat: null }).line(gx - 6, gy - 1, gx - 3, gy - 6, R.navy[5]);
   pb.brush({ z: Z.mid - 0.04, nx: 0, ny: -0.4, mat: null }).ellipse(gx, gy + 5, 6, 2, R.metal[6]);
   pb.poly([[gx - 4, gy + 1], [gx, gy - 3], [gx + 4, gy + 1]], R.metal[7]); pb.rect(gx - 3, gy + 1, 6, 4, R.frame[3]);
-  pb.brush({ emis: 90 }).rect(gx - 1, gy + 2, 2, 2, GLOW); pb.brush({ emis: 0 });
+  pb.brush({ emis: DAY ? 0 : 90 }).rect(gx - 1, gy + 2, 2, 2, DAY ? R.navy[2] : GLOW); pb.brush({ emis: 0 });
   for (const [dx, dy] of [[-5, -2], [3, -5], [-2, -6], [5, 0]]) pb.put(gx + dx, gy + dy, SNOW);
   // a cup of pencils behind the mug
   for (const [x, t, c] of [[359, 108, 'orange'], [362, 104, 'navy'], [365, 110, 'cream'], [368, 106, 'metal']]) { box(pb, x, t, 2, 24, R[c], 4, Z.back); pb.put(x, t - 1, R.wood[2]); }
@@ -295,7 +297,7 @@ function small(pb) {
   // an open notebook with a pen
   const L = shapePoly([[196, 163], [218, 163], [215, 176], [189, 176]]), Rr = shapePoly([[219, 163], [240, 163], [241, 176], [216, 176]]);
   surf(pb, shapePoly([[195, 164], [241, 164], [243, 178], [187, 178]]), formFlat(), R.navy, 2, Z.front + 0.004);
-  surf(pb, L, formPlane({ pitch: 60, yaw: 12 }), R.cream, 4, Z.front); surf(pb, Rr, formPlane({ pitch: 60, yaw: -12 }), R.cream, 5, Z.front);
+  surf(pb, L, formPlane({ pitch: 60, yaw: 12 }), R.cream, DAY ? 3 : 4, Z.front); surf(pb, Rr, formPlane({ pitch: 60, yaw: -12 }), R.cream, DAY ? 4 : 5, Z.front);
   pb.brush({ z: Z.front - 0.004, nx: 0, ny: 0 });
   for (let i = 0; i < 4; i++) { pb.rect(197 - i, 166 + i * 2, [16, 13, 17, 9][i], 1, R.cream[2]); if (i < 2) pb.rect(221, 166 + i * 2, [14, 10][i], 1, R.cream[3]); }
   const pen = shapeCurve([[226, 174], [243, 167]], { width: 2 });
@@ -342,11 +344,12 @@ function string(pb) {
 
 /** A cast shadow on the desk, away from the lamp: [foot x0, x1, foot y, height]. Written as occlusion, never as paint. */
 function castShadows(pb) {
-  const [lx, ly] = LAMP.foot, zDesk = Math.round(Z.desk * 255);
+  const [lx, ly] = DAY ? [275, 118] : LAMP.foot, [soft, core] = DAY ? [45, 95] : [90, 190],  // by day away from the window, soft
+     zDesk = Math.round(Z.desk * 255);
   const things = [[153, 173, 153, 26], [140, 159, 163, 11], [172, 194, 168, 13], [207, 231, 155, 5], [262, 340, 161, 4], [333, 347, 157, 15], [374, 416, 150, 20], [357, 371, 138, 17], [351, 363, 166, 9], [363, 376, 168, 10], [187, 243, 178, 2], [276, 304, 175, 3]];
   for (const [x0, x1, y, h] of things) {
     const cx = (x0 + x1) / 2, d = Math.hypot(cx - lx, (y - ly) * 1.8) || 1, len = Math.min(34, 3 + h * d / 62), ux = (cx - lx) / d, uy = (y - ly) * 1.8 / d * 0.55;
-    for (const [grow, ao] of [[3, 90], [0, 190]]) {
+    for (const [grow, ao] of [[3, soft], [0, core]]) {
       const L = len + grow, s = shapePoly([[x0 - grow, y - 1], [x1 + grow, y - 1], [x1 + ux * L, y + 2 + uy * L + grow / 2], [x0 + ux * L, y + 2 + uy * L + grow / 2]]);
       for (let j = 0; j < s.h; j++) for (let i = 0; i < s.w; i++) if (s.m[j * s.w + i]) {
         const px = s.x + i, py = s.y + j;
@@ -356,14 +359,78 @@ function castShadows(pb) {
   }
 }
 
+/** The morning sun through the panes, low from the right behind the houses: baked as each px's own light (emissive),
+ *  so the wood, the paper and the fruit keep their colour in it. The bars of the window and everything that stands in
+ *  the beam leave their shadow. A point is x, its depth u on the desk (0 at the back, 1 at the front) and its height. */
+const BEAM = { side: 62, drop: 84 };
+const STANDING = [[128, 44, 198, 148], [138, 145, 163, 164], [169, 148, 198, 169], [205, 66, 270, 154], [269, 105, 333, 147],
+  [332, 140, 352, 157], [356, 102, 372, 138], [372, 110, 418, 150], [350, 154, 376, 169]];  // x0, y0, x1, foot
+const LYING = [[186, 163, 244, 179], [270, 164, 310, 179]];  // the notebook, the plate
+const depthOf = (y) => (y - DESK.back) / (DESK.front - DESK.back);
+
+function sunAt(pb, x, u, up) {
+  const wx = x + BEAM.side * u, wh = up + BEAM.drop * u, dx = wx - WIN.x, wy = WIN.y + WIN.h - wh;
+  if (!((dx >= 3 && dx < 65) || (dx >= 73 && dx < 135)) || wy < WIN.y + 3 || wy >= WIN.y + WIN.h - 4 || (wy >= WIN.y + 27 && wy < WIN.y + 29)) return 0;
+  for (const [x0, y0, x1, foot] of STANDING) {
+    const d = u - depthOf(foot);
+    if (d < 0.03) continue;
+    const px = Math.round(x + BEAM.side * d), py = Math.round(foot - 1 - up - BEAM.drop * d);
+    if (px >= x0 && px < x1 && py >= y0 && py < foot && pb.zAt(px, py) < Math.round(Z.back * 255) + 1) return 0;
+  }
+  return 1;
+}
+
+function sunlight(pb) {
+  const zDesk = Math.round(Z.desk * 255), zCloth = Math.round(Z.cloth * 255), hits = [];
+  const inside = ([x0, y0, x1, y1], x, y) => x >= x0 && x < x1 && y >= y0 && y < y1;
+  for (let y = 0; y < DESK.front; y++) for (let x = 0; x < W; x++) {
+    const i = (y * W + x) * 4, z = pb.aux[i], ny = (pb.aux[i + 3] - 128) / 127;
+    if (!z) continue;
+    let k = 0;
+    const wood = Math.abs(z - zDesk) < 3;  // paper and china are pale already: a little sun, or the pen and the lines burn out
+    if (y >= DESK.back && (wood || LYING.some((b) => inside(b, x, y)))) k = (wood ? 0.5 : 0.1) * (sunAt(pb, x - 0.7, depthOf(y), 0) + sunAt(pb, x + 0.7, depthOf(y), 0));
+    else if (z === zCloth && y > 10) {  // the curtains let the morning through, most beside the glass
+      const near = 1 - clamp(Math.min(Math.abs(x - 200), Math.abs(x - 350)) / 24);
+      k = 0.12 + 0.22 * Math.round(near * 3) / 3;
+    } else if (y > WIN.y + WIN.h && y < WIN.y + WIN.h + 7 && x > WIN.x - 13 && x < WIN.x + WIN.w + 13 && z > zDesk) k = sunAt(pb, x, 0.06, 0);  // the sill
+    else if (ny < -0.3) {
+      const b = STANDING.find((s) => inside(s, x, y));
+      if (b) k = 0.4 * sunAt(pb, x, depthOf(b[3]), b[3] - y);
+    }
+    if (k) hits.push(i, k);
+  }
+  for (let n = 0; n < hits.length; n += 2) {
+    const i = hits[n], k = hits[n + 1];
+    pb.aux[i + 1] = Math.round(210 * k);
+    for (let c = 0; c < 3; c++) pb.albedo[i + c] = Math.round(pb.albedo[i + c] * (1 - k * 0.5 * (1 - SUN[c])));
+  }
+}
+
+/** How much of the room is left at a px, 0 at the rim of the frame to 1. */
+const S = (v) => v * v * (3 - 2 * v);
+function room(x, y) {
+  const n = (rnd(x >> 2, y >> 2, 31) - 0.5) * 0.05;
+  return S(clamp((Math.min(x, W - 1 - x) - 2) / 145 + n)) * S(clamp((y - 1) / 11 + n)) * S(clamp((H - 1 - y) / 11 + n));
+}
+
+/** The morning mist over the rim, as runs [x, y, w, share]: the page's colour is laid over the lit frame in 16 steps. */
+export function mist() {
+  const runs = [];
+  for (let y = 0; y < H; y++) for (let x = 0, x0 = 0, was = -1; x <= W; x++) {
+    const v = x < W ? Math.round((1 - room(x, y)) * 16) : -1;
+    if (v === was) continue;
+    if (was > 0) runs.push([x0, y, x - x0, was / 16]);
+    x0 = x; was = v;
+  }
+  return runs;
+}
+
 /** The rim of the frame sinks to the page's colour: albedo goes to black, the env's toe does the rest. */
 function sink(pb) {
-  const S = (v) => v * v * (3 - 2 * v);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const i = (y * W + x) * 4;
     if (!pb.aux[i]) continue;
-    const n = (rnd(x >> 2, y >> 2, 31) - 0.5) * 0.05;
-    const k = S(clamp((Math.min(x, W - 1 - x) - 2) / 145 + n)) * S(clamp((y - 1) / 11 + n)) * S(clamp((H - 1 - y) / 11 + n));
+    const k = room(x, y);
     if (k < 1) for (let c = 0; c < 3; c++) pb.albedo[i + c] = Math.round(pb.albedo[i + c] * k);
   }
 }
@@ -376,5 +443,6 @@ export function paintRoom(pb) {
   gift(pb, 140, 164, 17, 11, 4, R.red, R.cream); gift(pb, 171, 169, 20, 12, 5, R.green, R.red);
   lamp(pb); laptop(pb); mug(pb); small(pb); string(pb);
   bakeOcclusion(pb, { reach: 2, gap: 5, contact: 0.35, crevice: 0.2, levels: 1 });
-  castShadows(pb); sink(pb);
+  castShadows(pb);
+  if (DAY) sunlight(pb); else sink(pb);
 }

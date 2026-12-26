@@ -23,3 +23,32 @@ A student developer's desk by the window on Christmas night: nobody is there, th
 - **Anchor:** none
 - **Regions to check:** tree, window, lamp, laptop, cd, desk, wall.
 - **Out of scope:** people, animals, letters, digits, logos, a floor, camera moves.
+
+## The morning (`?time=day`)
+
+The same desk on Christmas morning, for when the page's light is on. The page lays it over the night and cross-fades,
+so every object has the same place and outline px for px; only light, sky, lamps, snow and shadows differ.
+`../hero-day.mp4` and `../hero-day.png`, same size, length and rate. Budget 40 min.
+
+- **Edges:** the outermost px are exactly #F1F4F9, the morning page's colour. The room fades into it over the same
+  widths as the night sinks, laid over the lit frame in 16 steps.
+- **Outside:** pale blue sky, warm at the roofs; far blocks in light blue, their windows off; the sun on the right
+  slopes. The snow has stopped: two late flakes, one fall per loop.
+- **Light:** the sun, low from the right behind the houses, through the panes. `sunlight()` follows each desk px back
+  to the window: a bar or an object in the way leaves its shadow. It is baked as emissive light, not painted. The rest
+  is soft daylight; soft shadows run away from the window. The frame ends below the desk's edge, so there is no floor
+  for the sun to land on.
+- **Off:** the lamp, its cone and pool, the string, the tree's bulbs and star, the snow globe, the far windows. Glass
+  and balls keep their colours. The lamp's metal is two steps darker: it stands against the light.
+- **Still moving:** the CD, the steam, the cursor, the two flakes.
+- **Palette:** its own (`dayPalette`): each ramp in daylight, in the sun, and on into the mist. The wall's ramp is
+  greyer than at night, or daylight turns it bright blue. `grade.shoulder` is 0.96 so the page's near-white survives.
+
+## Rebuild
+
+1. `engine/` is a copy of pixelcore 0.3.0 and is not committed. Run `new-project.mjs hero --kind loop --size 560x200` in
+   an empty folder and copy its `engine/` here.
+2. Serve this folder: `PX_PORT=<port> node <pixelcore>/scripts/serve.mjs --port <port> --detach`.
+3. `PX_PORT=<port> sh deliver.sh day`, then the same with `night`: about 2 minutes each. It records, checks the seam,
+   writes the mp4 and the png and runs `check.sh`. `KEEP=1` only encodes the last recording again.
+4. The night must not change by accident: frame 0 without `?time=day` equals `../hero.png` px for px.

@@ -1,13 +1,23 @@
-// The window desk on Christmas night: an 8 s loop. paint.js holds what stands still, colors.js the palette; here are
+// The window desk on Christmas night, and with ?time=day the same desk in the morning: an 8 s loop. paint.js holds what stands still, colors.js the palette; here are
 // the light and everything that moves, each a pure function of r.time with whole cycles per loop.
 import { createApp, setFrame, withUrlEnv, bakeScene, registerPalette, hexToLinear, cycle, wave, hash2, materialId } from './engine/pixelcore.js';
-import { palette, R, BULB, SCREEN, OUT, NIGHT, SNOW, GLOW, COBALT } from './colors.js';
-import { W, H, WIN, LAMP, CD, MUG, CURSOR, BULBS, STRING, paintSky, paintBlocks, paintRoofs, paintRoom } from './paint.js';
+import { palette, dayPalette, R, BULB, SCREEN, OUT, NIGHT, EDGE, DAY, SNOW, GLOW, COBALT } from './colors.js';
+import { W, H, WIN, LAMP, CD, MUG, CURSOR, BULBS, STRING, paintSky, paintBlocks, paintRoofs, paintRoom, mist } from './paint.js';
 
 const T = 8, FPS = 30, SHOWN = materialId({ unlit: true });
 setFrame(W, H);
 
-const ENV = withUrlEnv({
+const ENV = withUrlEnv(DAY ? {
+  palette: 'day', loop: T,
+  sky: { top: hexToLinear(EDGE), bottom: hexToLinear(EDGE) },
+  ambient: { near: [1.28, 1.32, 1.24], far: [1, 1, 1], form: 0.35 },
+  sun: { enabled: false, intensity: 0 },  // the sun comes in through the panes: paint.js sunlight()
+  fog: { density: 0 }, gi: { intensity: 0.6, sky: [0, 0, 0], emissiveGain: 0.3 },
+  litClamp: 0.9, occlusion: { fill: 0.62, key: 0.5 },
+  bloom: { threshold: 1, halo: 0, radius: 6, intensity: 0.2 },
+  lights: { dither: 0.02, wobble: 0.25, normal: 0.55, breath: 0 },
+  grade: { dither: 0.02, shoulder: 0.96 },  // the default roll-off greys the page's near-white; past .98 its exp overflows in the darks
+} : {
   palette: 'night', loop: T,
   sky: { top: hexToLinear(NIGHT), bottom: hexToLinear(NIGHT) },
   ambient: { near: [0.05, 0.065, 0.115], far: [0.2, 0.2, 0.2] },
@@ -18,7 +28,8 @@ const ENV = withUrlEnv({
   lights: { dither: 0.02, wobble: 0.25, normal: 0.55, breath: 0 },
   grade: { dither: 0.02 },
 });
-registerPalette('night', palette(ENV));
+registerPalette(ENV.palette, DAY ? dayPalette(ENV) : palette(ENV));
+const MIST_RUNS = DAY ? mist() : [];
 
 const lin = { lamp: [1, 0.72, 0.42], warm: hexToLinear(GLOW), red: hexToLinear(0xff7a5c), snow: hexToLinear(0xdce6ff), cool: hexToLinear(0x86a4e8) };
 
@@ -50,9 +61,10 @@ const DISC = Array.from({ length: STEPS }, (_, s) => {
   return px;
 });
 
-/** Snow: whole px a frame, straight down with a slow drift; the fall is one or two window heights per loop. */
+/** Snow: whole px a frame, straight down with a slow drift; the fall is one or two window heights per loop. By day the
+ *  snow has stopped: two late flakes. */
 const FALL = 120;
-const FLAKES = [
+const FLAKES = DAY ? [{ n: 2, falls: 1, size: 2, z: 0.6, c: SNOW, drift: 5, seed: 5 }] : [
   { n: 70, falls: 1, size: 1, z: 0.8, c: OUT[5], drift: 3, seed: 3 },
   { n: 34, falls: 2, size: 2, z: 0.6, c: SNOW, drift: 5, seed: 8 },
 ];
@@ -69,7 +81,7 @@ const scene = {
       ],
     });
     app.renderer.setEnvironment(ENV);
-    app.renderer.preloadPalette('night');
+    app.renderer.preloadPalette(ENV.palette);
     app.setLayers(baked);
   },
   time() {},
@@ -93,6 +105,7 @@ const scene = {
     // bulbs: glass and its small light
     const lv = PHASE.map((_, g) => level(t, g));
     for (const [list, z, h] of [[BULBS, 0.4, 2], [STRING, 0.49, 3]]) for (const p of list) {
+      if (DAY) { b.style({ z, emis: 0 }).rect(p.x, p.y, 2, h, BULB[p.c][1]).rect(p.x, p.y, 1, 1, BULB[p.c][2]); continue; }
       const v = lv[p.g], step = v > 0.9 ? 3 : v > 0.6 ? 2 : v > 0.3 ? 1 : 0;
       b.style({ z, emis: 30 + Math.round((p.c === 'snow' ? 40 : 70) * v) }).rect(p.x, p.y, 2, h, BULB[p.c][Math.min(2, step)]);
       b.rect(p.x, p.y, 1, 1, BULB[p.c][step]);
@@ -103,18 +116,20 @@ const scene = {
 
     // the lamp's cone in the air of the room, in two flat levels
     fx.style({ z: 0.5, lit: false, blend: 'add' });
-    for (const [w0, w1, len] of [[34, 104, 58], [22, 62, 48]]) fx.band(LAMP.x, LAMP.y, LAMP.x + 5, LAMP.y + len, w0, w1, GLOW, 0.07);
+    if (!DAY) for (const [w0, w1, len] of [[34, 104, 58], [22, 62, 48]]) fx.band(LAMP.x, LAMP.y, LAMP.x + 5, LAMP.y + len, w0, w1, GLOW, 0.07);
 
     // steam: two strands that climb and thin out
     fx.style({ z: 0.4, lit: false, blend: 'alpha' });
     for (const [ox, n, ph] of [[-2, 4, 0], [3, 2, 0.4]]) for (let h = 0; h < 40; h++) {
       const u = h / 40, x = MUG.x + ox + Math.round((1 + 4 * u) * Math.sin(6.283 * (h / 21 - cycle(t, T, n, ph))));
       const d = (0.55 + 0.45 * Math.sin(6.283 * (h / 30 - cycle(t, T, 2, ph)))) * (1 - u) * Math.min(1, h / 4);
-      if (d > 0.12) fx.rect(x, MUG.top - 1 - h, d > 0.3 ? 2 : 1, 1, 0xdcd6d8, d > 0.45 ? 0.58 : 0.32);
+      if (d > 0.12) fx.rect(x, MUG.top - 1 - h, d > 0.3 ? 2 : 1, 1, DAY ? SNOW : 0xdcd6d8, d > 0.45 ? 0.58 : 0.32);
     }
 
     // light
     const add = (name, x, y, color, intensity, radius, o) => r.addLight({ name, x, y, color, intensity, radius, kind: 'point', soft: true, gi: 0.2, ...o });
+    if (DAY) add('window', 275, 84, [0.9, 0.96, 1], 0.5, 210);
+    else {
     add('lamp', LAMP.x, LAMP.y + 8, lin.lamp, 0.62, 104, { important: true });
     add('desk pool', LAMP.x + 6, 158, [1, 0.8, 0.54], 0.52, 98, { aspect: 0.42, important: true });
     add('screen', 301, 146, lin.cool, 0.4, 44, { aspect: 0.6 });
@@ -124,10 +139,15 @@ const scene = {
     add('string a', 208, 20, lin.warm, 0.3 * tw[0], 28); add('string b', 252, 18, lin.snow, 0.26 * tw[1], 28);
     add('string c', 297, 19, lin.warm, 0.3 * tw[2], 28); add('string d', 342, 20, lin.snow, 0.26 * tw[3], 28);
     add('player', CD.x - 2, CD.y, [1, 0.84, 0.64], 0.32, 27);
+    }
+
+    // the morning mist over the rim
+    fx.style({ z: 0, lit: false, blend: 'alpha' });
+    for (const [x, y, w, a] of MIST_RUNS) fx.rect(x, y, w, 1, EDGE, a);
 
     // the outermost px are the page's own colour
     fx.style({ z: 0, lit: false, blend: 'alpha' });
-    fx.rect(0, 0, W, 1, NIGHT, 1); fx.rect(0, H - 1, W, 1, NIGHT, 1); fx.rect(0, 0, 1, H, NIGHT, 1); fx.rect(W - 1, 0, 1, H, NIGHT, 1);
+    fx.rect(0, 0, W, 1, EDGE, 1); fx.rect(0, H - 1, W, 1, EDGE, 1); fx.rect(0, 0, 1, H, EDGE, 1); fx.rect(W - 1, 0, 1, H, EDGE, 1);
   },
   inspect: () => ({ loop: T }),
   boxes: () => [
