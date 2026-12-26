@@ -11,14 +11,24 @@
 <meta property="og:image" content="https://gsw226.xyz/og.png">
 <meta property="og:url" content="https://gsw226.xyz/">
 <meta name="twitter:card" content="summary_large_image">
-<script>try { const season = localStorage.getItem("season"); if (season) document.documentElement.dataset.season = season; } catch {}</script>
+<script>
+// Night or morning, before the first paint: the saved choice, or else the visitor's clock.
+if (document.documentElement.dataset.season) {
+  let time;
+  try { time = localStorage.getItem("time"); } catch {}
+  const hour = new Date().getHours();
+  if (time !== "day" && time !== "night") time = hour >= 6 && hour < 18 ? "day" : "night";
+  document.documentElement.dataset.time = time;
+  if (time === "day") document.querySelector('meta[name="theme-color"]').content = "#F1F4F9";
+}
+</script>
 <link rel="icon" href="favicon-xmas.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/title.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="xmas.css">
 </head>
 <body>
-<button class="cord" type="button" aria-pressed="true" aria-label="크리스마스 장식" hidden>
+<button class="cord" type="button" aria-pressed="false" aria-label="불 켜기" hidden>
   <svg viewBox="0 0 3 21" aria-hidden="true"><path d="M1-1h1v16h-1z"/><path class="grip" d="M1 14h1v1h1v5h-1v1h-1v-1h-1v-5h1z"/><path class="shade" d="M2 15h1v5h-1v1h-1v-1h1z"/></svg>
 </button>
 
@@ -32,8 +42,11 @@
   </div>
 </header>
 
-<div class="scene" data-video="pixel/hero.mp4">
-  <img src="pixel/hero.png" width="1120" height="400" loading="lazy" alt="크리스마스 밤 창가 책상">
+<div class="scene">
+  <div class="frame">
+    <div class="night" data-video="pixel/hero.mp4"><img src="pixel/hero.png" width="1120" height="400" loading="lazy" alt="크리스마스 밤 창가 책상"></div>
+    <div class="day" data-video="pixel/hero-day.mp4"><img src="pixel/hero-day.png" width="1120" height="400" loading="lazy" alt="크리스마스 아침 창가 책상"></div>
+  </div>
 </div>
 
 <main>
@@ -98,8 +111,11 @@
   <p><a href="https://github.com/gsw226">github.com/gsw226</a></p>
 </footer>
 
-<div class="scene lamp" data-video="pixel/lamp.mp4">
-  <img src="pixel/lamp.png" width="1120" height="280" loading="lazy" alt="눈 오는 밤, ㄱ 모양 가로등과 눈사람">
+<div class="scene lamp">
+  <div class="frame">
+    <div class="night" data-video="pixel/lamp.mp4"><img src="pixel/lamp.png" width="1120" height="280" loading="lazy" alt="눈 오는 밤, ㄱ 모양 가로등과 눈사람"></div>
+    <div class="day" data-video="pixel/lamp-day.mp4"><img src="pixel/lamp-day.png" width="1120" height="280" loading="lazy" alt="눈 온 다음 날 아침, ㄱ 모양 가로등과 눈사람"></div>
+  </div>
 </div>
 <script src="main.js"></script>
 <script src="xmas.js"></script>

@@ -1,17 +1,30 @@
-// The Christmas layer: the pull-cord switch, falling snow, lying snow and the two pixel scenes.
+// The Christmas layer: the pull cord between night and morning, falling snow, lying snow and the two pixel scenes.
 (() => {
   const root = document.documentElement;
   const base = new URL(".", document.currentScript.src);
+  const themeColor = document.querySelector('meta[name="theme-color"]');
+  try {
+    localStorage.removeItem("season"); // left by the cord when it still turned the whole layer off
+  } catch {}
+  if (root.dataset.season !== "xmas") {
+    themeColor.content = "#ffffff";
+    document.querySelector('link[rel="icon"]').href = new URL("favicon.svg", base).href;
+    return;
+  }
   const cord = document.querySelector(".cord");
   const sign = document.querySelector(".sign");
   // Read only when it changes: Chrome drops the change event if .matches is read just before it.
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   let still = reduced.matches;
-  const isOn = () => root.dataset.season === "xmas";
 
   const TICK = 80; // ms between steps, 12.5 a second: the snow hops instead of gliding
   const CELL = 4; // px per dot of lying snow
-  const SNOW = "#F2F5FA", SHADE = "#A9BBDC";
+  // flakes: far, middle, near. clump: snow shaken off, which has to show against the page.
+  const LOOKS = {
+    night: { page: "#0C1222", snow: "#F2F5FA", shade: "#A9BBDC", clump: "#F2F5FA", flakes: ["#5A698F", "#93A2C8", "#C9D3E8"], share: 1 },
+    day: { page: "#F1F4F9", snow: "#FFFFFF", shade: "#C9D3E8", clump: "#B4C0D8", flakes: ["#D5DDEC", "#C9D3E8", "#B4C0D8"], share: 0.6 },
+  };
+  const look = () => LOOKS[root.dataset.time];
 
   // Same numbers on every visit (mulberry32).
   const random = (seed) => () => {
@@ -27,10 +40,10 @@
   sky.ariaHidden = "true";
   const air = sky.getContext("2d");
   const rnd = random(1224);
-  // Three depths: the nearer, the fewer, bigger, brighter and faster.
-  const FAR = { size: 2, fall: 1, spread: 0.6, drift: 0.5, color: "#5A698F" };
-  const MID = { size: 3, fall: 2, spread: 1, drift: 1, color: "#93A2C8" };
-  const NEAR = { size: 4, fall: 4, spread: 1, drift: 2, color: "#C9D3E8" };
+  // Three depths: the nearer, the fewer, bigger, clearer and faster.
+  const FAR = { size: 2, fall: 1, spread: 0.6, drift: 0.5, color: 0 };
+  const MID = { size: 3, fall: 2, spread: 1, drift: 1, color: 1 };
+  const NEAR = { size: 4, fall: 4, spread: 1, drift: 2, color: 2 };
   const DEPTHS = [NEAR, FAR, MID, FAR, FAR, MID, FAR, MID];
   // x and y are 0..1 until the first layout.
   const flakes = Array.from({ length: 90 }, (_, i) => {
@@ -38,6 +51,7 @@
     return { ...depth, x: rnd(), y: rnd(), fall: depth.fall + rnd() * depth.spread };
   });
   let count = 0, time = 0;
+  const falling = () => flakes.slice(0, count * look().share);
 
   function fitSky() {
     const w = innerWidth, h = innerHeight;
@@ -52,8 +66,8 @@
 
   function drawSnow() {
     air.clearRect(0, 0, sky.width, sky.height);
-    for (const f of flakes.slice(0, count)) {
-      air.fillStyle = f.color;
+    for (const f of falling()) {
+      air.fillStyle = look().flakes[f.color];
       air.fillRect(Math.floor(f.x), Math.floor(f.y), f.size, f.size);
     }
   }
@@ -62,7 +76,7 @@
     const { width: w, height: h } = sky;
     time++;
     const wind = Math.sin(time / 97) + 0.6 * Math.sin(time / 41 + 2);
-    for (const f of flakes.slice(0, count)) {
+    for (const f of falling()) {
       f.y += f.fall;
       f.x = (f.x + wind * f.drift + w) % w;
       if (f.y > h) f.y = -f.size, f.x = rnd() * w;
@@ -103,9 +117,9 @@
       pile.columns.forEach(([t, d], x) => {
         const up = Math.round((t * pile.stage) / 4), down = Math.min(d, Math.max(0, pile.stage - 2));
         if (!up) return;
-        g.fillStyle = SNOW;
+        g.fillStyle = look().snow;
         g.fillRect(x, max - up, 1, up + down);
-        g.fillStyle = SHADE;
+        g.fillStyle = look().shade;
         g.fillRect(x, max + down - 1, 1, 1);
       });
     };
@@ -114,7 +128,7 @@
   }
 
   const signPile = makePile(sign, 4, 7);
-  document.querySelectorAll(".plate").forEach((plate, i) => makePile(plate, 5, 31 + i));
+  const piles = [signPile, ...[...document.querySelectorAll(".plate")].map((plate, i) => makePile(plate, 5, 31 + i))];
 
   // ---- shaking the sign ----
   const shake = document.createElement("button");
@@ -164,24 +178,33 @@
       c.vy = Math.min(2, c.vy + 0.3);
       c.x += c.vx;
       c.y += c.vy;
-      g.fillStyle = c.life < 6 ? SHADE : SNOW;
+      g.fillStyle = c.life < 6 ? look().shade : look().clump;
       g.fillRect(Math.round(c.x), Math.round(c.y), 1, 1);
     }
   }
 
   // ---- scenes: the still is in the page, the video joins when the scene comes near ----
-  const scenes = [...document.querySelectorAll(".scene")].map((box) => {
-    const s = { box, near: false, seen: false, video: null, button: document.createElement("button") };
-    s.button.type = "button";
-    s.button.addEventListener("click", () => (setStopped(s, !s.stopped), runScenes()));
-    box.append(s.button);
-    setStopped(s, false);
-    return s;
-  });
-  function setStopped(s, stopped) {
-    s.stopped = stopped;
-    s.button.ariaLabel = stopped ? "장면 재생" : "장면 멈추기";
+  // Night and morning are two videos of one loop. Only the look on the page is loaded and played, both while they fade.
+  const FADE = 700; // ms, a little over the fade in xmas.css
+  const scenes = [...document.querySelectorAll(".scene")].map((box) => ({ box, near: false, seen: false, videos: {} }));
+  let fading;
+
+  function addVideo(s, time) {
+    const layer = s.box.querySelector(`.${time}`), v = document.createElement("video");
+    v.muted = v.loop = v.playsInline = true;
+    v.ariaHidden = "true";
+    v.poster = layer.querySelector("img").src;
+    v.src = new URL(layer.dataset.video, base).href;
+    v.addEventListener("loadedmetadata", () => root.dataset.time === time && follow(s));
+    layer.append(v);
+    return v;
   }
+  // Puts the video of the look on the page where the other one is.
+  function follow({ videos: { night, day } }) {
+    const [v, other] = root.dataset.time === "day" ? [day, night] : [night, day];
+    if (v?.readyState && other?.readyState) v.currentTime = other.currentTime;
+  }
+
   const watch = (key, rootMargin) => {
     const observer = new IntersectionObserver((entries) => {
       for (const e of entries) scenes.find((s) => s.box === e.target)[key] = e.isIntersecting;
@@ -191,57 +214,54 @@
   };
 
   function runScenes() {
+    const now = root.dataset.time;
     for (const s of scenes) {
-      s.button.hidden = still;
-      if (!isOn() || still) {
-        s.video?.remove();
-        s.video = null;
+      if (still) {
+        for (const v of Object.values(s.videos)) v.remove();
+        s.videos = {};
         continue;
       }
-      if (s.near && !s.video) {
-        const v = (s.video = document.createElement("video"));
-        v.muted = v.loop = v.playsInline = true;
-        v.ariaHidden = "true";
-        v.poster = s.box.querySelector("img").src;
-        v.src = new URL(s.box.dataset.video, base).href;
-        s.button.before(v);
+      if (s.near) s.videos[now] ??= addVideo(s, now);
+      for (const [time, v] of Object.entries(s.videos)) {
+        if ((time === now || fading) && s.seen && !document.hidden) v.play().catch(() => {}); // refused autoplay leaves the still
+        else v.pause();
       }
-      // Refused autoplay leaves the poster, and the button then offers to play.
-      if (s.seen && !s.stopped && !document.hidden) s.video?.play().catch((e) => e.name === "NotAllowedError" && setStopped(s, true));
-      else s.video?.pause();
     }
   }
 
-  // ---- on and off ----
+  // ---- night and morning ----
   let ticking;
   function refresh() {
-    const on = isOn(), snowing = on && !still;
-    cord.setAttribute("aria-pressed", on);
-    document.querySelector('meta[name="theme-color"]').content = on ? "#0C1222" : "#ffffff";
-    document.querySelector('link[rel="icon"]').href = new URL(on ? "favicon-xmas.svg" : "favicon.svg", base).href;
-    if (snowing && !sky.isConnected) document.body.prepend(sky), fitSky();
-    if (!snowing) sky.remove(), clumps = [], fall.width = 0;
+    cord.setAttribute("aria-pressed", root.dataset.time === "day");
+    themeColor.content = look().page;
+    for (const pile of piles) pile.draw();
+    if (!still && !sky.isConnected) document.body.prepend(sky), fitSky();
+    if (still) sky.remove(), clumps = [], fall.width = 0;
+    else drawSnow();
     clearInterval(ticking);
-    if (snowing && !document.hidden) ticking = setInterval(() => (snowfall(), dropClumps()), TICK);
+    if (!still && !document.hidden) ticking = setInterval(() => (snowfall(), dropClumps()), TICK);
     runScenes();
   }
 
   cord.hidden = false;
   cord.addEventListener("click", () => {
-    if (isOn()) root.removeAttribute("data-season");
-    else root.dataset.season = "xmas";
+    const time = (root.dataset.time = root.dataset.time === "day" ? "night" : "day");
+    root.classList.add("turned"); // from here on the looks fade
     try {
-      localStorage.setItem("season", isOn() ? "xmas" : "off");
+      localStorage.setItem("time", time);
     } catch {} // storage can be blocked; the switch still works for this visit
     cord.classList.remove("pulled");
     cord.offsetWidth; // restart the animation
     cord.classList.add("pulled");
+    scenes.forEach(follow);
+    clearTimeout(fading);
+    fading = setTimeout(() => ((fading = 0), runScenes()), FADE);
     refresh();
   });
   // The cord sways once for someone who has never pulled it.
   setTimeout(() => {
     try {
-      if (still || localStorage.getItem("season")) return;
+      if (still || localStorage.getItem("time")) return;
     } catch { return; }
     const steps = [0, 2, -2, 2, -2, 0].map((x) => ({ transform: `translateX(${x}px)`, easing: "steps(1)" }));
     cord.firstElementChild.animate(steps, TICK * 8);

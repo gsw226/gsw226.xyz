@@ -1,4 +1,31 @@
-/* The Christmas layer. Everything except the switch needs <html data-season="xmas">. */
+/* The Christmas layer. Everything needs <html data-season="xmas">. It is night unless data-time="day". */
+
+/* Registered as colours, so the whole page can fade from one look to the other. */
+@property --bg { syntax: "<color>"; inherits: true; initial-value: #fff; }
+@property --ink { syntax: "<color>"; inherits: true; initial-value: #141414; }
+@property --gray { syntax: "<color>"; inherits: true; initial-value: #5c5c5c; }
+@property --mark { syntax: "<color>"; inherits: true; initial-value: #2B50E0; }
+@property --link { syntax: "<color>"; inherits: true; initial-value: #2B50E0; }
+@property --accent { syntax: "<color>"; inherits: true; initial-value: #2B50E0; }
+@property --hover { syntax: "<color>"; inherits: true; initial-value: #b4b4b4; }
+@property --plate { syntax: "<color>"; inherits: true; initial-value: #fff; }
+
+/* Plain values only: a colour that points at another one would fade behind it. */
+[data-season="xmas"] {
+  color-scheme: dark;
+  --bg: #0C1222; --ink: #F2F5FA; --gray: #A9B4C8; --mark: #4F74FF;
+  --link: #F2F5FA; --accent: #FFC46B; --hover: #A9B4C8;
+  --plate: #E4EAF4;
+}
+[data-season="xmas"][data-time="day"] {
+  color-scheme: light;
+  --bg: #F1F4F9; --ink: #141414; --gray: #5c5c5c; --mark: #2B50E0;
+  --link: #2B50E0; --accent: #2B50E0; --hover: #7F8BA3;
+  --plate: #fff;
+}
+[data-season="xmas"]:not([data-time="day"]) ::selection { background: #FFC46B; color: #0C1222; }
+[data-season="xmas"] a { text-decoration-color: var(--accent); }
+[data-season="xmas"] a:hover { color: var(--accent); }
 
 /* The switch: a pull cord hanging from the top of the page, its grip flush with the content's right edge. */
 .cord {
@@ -7,48 +34,45 @@
 }
 .cord:focus-visible { outline-offset: -3px; }
 .cord svg { display: block; width: 12px; height: 84px; margin: 0 auto 4px; overflow: visible; fill: currentColor; shape-rendering: crispEdges; }
-.cord .grip { fill: var(--ink); }
-.cord .shade { fill: var(--gray); }
-.cord:is(:hover, :focus-visible) .grip { fill: var(--accent); }
+.cord .grip { fill: var(--accent); }
+.cord .shade { fill: #C98F45; }
+.cord:is(:hover, :focus-visible) .grip { fill: #FFDFA8; }
+.cord:is(:hover, :focus-visible) .shade { fill: var(--accent); }
+[data-time="day"] .cord .grip { fill: var(--ink); }
+[data-time="day"] .cord .shade { fill: var(--gray); }
+[data-time="day"] .cord:is(:hover, :focus-visible) .grip { fill: var(--accent); }
 
 .scene, .pile, .shake, .fall { display: none; }
-
-[data-season="xmas"] {
-  color-scheme: dark;
-  --bg: #0C1222; --ink: #F2F5FA; --gray: #A9B4C8; --mark: #4F74FF;
-  --link: var(--ink); --accent: #FFC46B; --hover: #A9B4C8;
-  --plate: #E4EAF4;
-}
-[data-season="xmas"] ::selection { background: #FFC46B; color: #0C1222; }
-[data-season="xmas"] a { text-decoration-color: var(--accent); }
-[data-season="xmas"] a:hover { color: var(--accent); }
-[data-season="xmas"] .cord .grip { fill: var(--accent); }
-[data-season="xmas"] .cord .shade { fill: #C98F45; }
-[data-season="xmas"] .cord:is(:hover, :focus-visible) .grip { fill: #FFDFA8; }
-[data-season="xmas"] .cord:is(:hover, :focus-visible) .shade { fill: var(--accent); }
 
 /* Falling snow: behind everything, in front of the background. */
 .snow { position: fixed; z-index: -1; top: 0; left: 0; pointer-events: none; image-rendering: pixelated; }
 
-/* Scenes: shown at exactly 1x or 2x of the art, centred, the sides cut off. The video's dark comes out a
-   little bluer than the page, so the sides fade all the way to where the picture starts. */
-[data-season="xmas"] .scene { --w: 560px; --h: 200px; --fade: 16px; --side: 64px; display: block; position: relative; overflow: hidden; height: var(--h); }
-[data-season="xmas"] .lamp { --h: 140px; }
-.scene img, .scene video {
-  position: absolute; top: 0; left: calc(50% - var(--w) / 2); left: round(down, calc(50% - var(--w) / 2), 1px);
-  width: var(--w); max-width: none; height: var(--h); image-rendering: pixelated;
-  -webkit-mask: linear-gradient(to right, transparent, #000 var(--side) calc(100% - var(--side)), transparent), linear-gradient(transparent, #000 var(--fade) calc(100% - var(--fade)), transparent);
+/* Scenes: as wide as the page between 1x (560px) and 2x (1120px) of the art. Narrower pages cut the sides off. */
+[data-season="xmas"] .scene { display: block; overflow: hidden; container-type: inline-size; }
+/* The video's dark comes out a little bluer than the page, so the sides fade all the way to where the picture starts. */
+.frame {
+  --w: clamp(560px, 100%, 1120px);
+  position: relative; width: var(--w); aspect-ratio: 1120 / 400;
+  margin-left: calc((100% - var(--w)) / 2); margin-left: round(down, calc((100% - var(--w)) / 2), 1px);
+  -webkit-mask: linear-gradient(to right, transparent, #000 11.43% 88.57%, transparent), linear-gradient(transparent, #000 8% 92%, transparent);
   -webkit-mask-composite: source-in;
-  mask: linear-gradient(to right, transparent, #000 var(--side) calc(100% - var(--side)), transparent), linear-gradient(transparent, #000 var(--fade) calc(100% - var(--fade)), transparent);
+  mask: linear-gradient(to right, transparent, #000 11.43% 88.57%, transparent), linear-gradient(transparent, #000 8% 92%, transparent);
   mask-composite: intersect;
 }
-.lamp img, .lamp video {
-  -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--side) calc(100% - var(--side)), transparent), linear-gradient(transparent, #000 var(--fade));
-  mask-image: linear-gradient(to right, transparent, #000 var(--side) calc(100% - var(--side)), transparent), linear-gradient(transparent, #000 var(--fade));
+.lamp .frame {
+  aspect-ratio: 1120 / 280;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 11.43% 88.57%, transparent), linear-gradient(transparent, #000 11.43%);
+  mask-image: linear-gradient(to right, transparent, #000 11.43% 88.57%, transparent), linear-gradient(transparent, #000 11.43%);
 }
-/* Pressing the scene stops and plays it. */
-.scene button { position: absolute; inset: 0; width: min(100%, var(--w)); margin: 0 auto; border: 0; background: none; cursor: pointer; }
-.scene button:focus-visible { outline-offset: -3px; }
+.frame :is(div, img, video) { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+/* Between the whole scales hard pixels come out uneven: some lines twice as thick as others. */
+@container (width > 560px) and (width < 1120px) {
+  .frame :is(img, video) { image-rendering: auto; }
+}
+/* The morning lies over the night and fades in and out; the night stays whole under it until the fade is over. */
+.frame .day { opacity: 0; }
+.frame .day, [data-time="day"] .frame .night { visibility: hidden; }
+[data-time="day"] .frame .day { opacity: 1; visibility: visible; }
 
 /* Light plates: the photos are drawn on white, so they darken into the plate's colour. */
 .plate { position: relative; }
@@ -75,10 +99,6 @@
 [data-season="xmas"] footer { padding-bottom: 24px; }
 [data-season="xmas"] footer .mark { display: none; }
 
-@media (min-width: 600px) {
-  [data-season="xmas"] .scene { --w: 1120px; --h: 400px; --fade: 32px; --side: 128px; }
-  [data-season="xmas"] .lamp { --h: 280px; }
-}
 @media (min-width: 768px) {
   [data-season="xmas"] header { padding-bottom: 56px; }
   [data-season="xmas"] main { padding-top: 64px; }
@@ -86,6 +106,9 @@
   [data-season="xmas"] footer p { grid-column: 2; }
 }
 @media (prefers-reduced-motion: no-preference) {
+  /* Only once the cord is pulled: styles that arrive late would otherwise fade in on opening. */
+  .turned { transition: 0.4s ease-out; transition-property: --bg, --ink, --gray, --mark, --link, --accent, --hover, --plate; }
+  .turned .frame > div { transition: opacity 0.6s ease-in-out, visibility 0.6s; }
   .cord.pulled svg { animation: pull 0.16s steps(1); }
   .sign:has(.shake:hover) .pile { animation: stir 0.32s steps(1); }
 }
