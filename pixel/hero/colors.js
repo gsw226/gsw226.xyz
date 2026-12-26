@@ -57,13 +57,17 @@ export function palette(env) {
     [0xdcbc92, 0xe8c496, 0xf2cc92, 0xffd48c, 0xffdd9e]];  // last: the glow on the lamp's shade
   for (const [name, r] of Object.entries(R)) {
     const mid = r.slice(1, -1), n = big.includes(name) ? 10 : 6;
-    ramps.push(litRamp(mid, by(LAMP, 2.4), { ...o, steps: n }), litRamp(mid, by(LAMP, 0.8), { ...o, steps: n - 1 }));
+    ramps.push(litRamp(mid, by(LAMP, 2.4), { ...o, steps: n }));
+    if (name !== 'wood') ramps.push(litRamp(mid, by(LAMP, 0.8), { ...o, steps: n - 1 }));  // the wood has its own long ramp below
     if (name !== 'wood') ramps.push(litRamp(mid, by(COOL, 0.9), { ...o, steps: 4 }));
   }
   ramps.push(litRamp(R.metal.slice(3, 7), [0.8, 0.8, 0.95], { ...o, steps: 8 }));  // the laptop, between lamp and screen
   // where the desk and the wall sink into the night
   ramps.push(litRamp(R.wood.slice(2, 5), by([1, 0.78, 0.5], 1.9), { ...o, steps: 14 }));  // the pool on the desk, step by step
-  ramps.push(rampFrom([NIGHT, 0x2a2024, 0x4a3228], 9), rampFrom([NIGHT, 0x1e2640, 0x343c58], 9));
+  ramps.push(rampFrom([NIGHT, 0x2a2127, 0x4b352d, 0x6d4c3b, 0x94694d], 16), rampFrom([NIGHT, 0x1e2640, 0x343c58, 0x50587a], 13));
+  ramps.push(rampFrom([0x4a4038, 0x7d7060, 0xa89c88], 5));  // cream and paper out of the lamp's reach
+  ramps.push(rampFrom([0x5c3a2c, 0x85503a, 0xa5633f], 6));  // the desk under the tree's red and warm bulbs
   const all = buildPalette({ ramps });
-  return [NIGHT, ...[...all].filter((c) => luma(c) > luma(NIGHT) + 0.5)];
+  const olive = (c) => luma(c) < 48 && (c >> 16) > (c & 255) && (c >> 16) - ((c >> 8) & 255) < 9;  // the desk's fall into the dark would snap to it in a band
+  return [NIGHT, ...[...all].filter((c) => luma(c) > luma(NIGHT) + 0.5 && !olive(c))];
 }

@@ -1,5 +1,5 @@
 {
-  "size": [560, 200],
+  "size": [840, 300],
   "scene": [1, 1],
   "planes": ["roofs", "blocks"],
   "backdrop": true,
