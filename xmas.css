@@ -47,8 +47,8 @@
 /* Falling snow: behind everything, in front of the background. */
 .snow { position: fixed; z-index: -1; top: 0; left: 0; pointer-events: none; image-rendering: pixelated; }
 
-/* Scenes: as wide as the page between 1x (560px) and 2x (1120px) of the art. Narrower pages cut the sides off. */
-[data-season="xmas"] .scene { display: block; overflow: hidden; container-type: inline-size; }
+/* Scenes: as wide as the page from 560 to 1120px. Narrower pages cut the sides off. */
+[data-season="xmas"] .scene { display: block; overflow: hidden; }
 /* The video's dark comes out a little bluer than the page, so the sides fade all the way to where the picture starts. */
 .frame {
   --w: clamp(560px, 100%, 1120px);
@@ -64,11 +64,8 @@
   -webkit-mask-image: linear-gradient(to right, transparent, #000 11.43% 88.57%, transparent), linear-gradient(transparent, #000 11.43%);
   mask-image: linear-gradient(to right, transparent, #000 11.43% 88.57%, transparent), linear-gradient(transparent, #000 11.43%);
 }
-.frame :is(div, img, video) { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
-/* Between the whole scales hard pixels come out uneven: some lines twice as thick as others. */
-@container (width > 560px) and (width < 1120px) {
-  .frame :is(img, video) { image-rendering: auto; }
-}
+/* Not pixelated: a dot of the art is rarely a whole number of screen pixels, and some lines would come out twice as thick as others. */
+.frame :is(div, img, video) { position: absolute; inset: 0; width: 100%; height: 100%; }
 /* The morning lies over the night and fades in and out; the night stays whole under it until the fade is over. */
 .frame .day { opacity: 0; }
 .frame .day, [data-time="day"] .frame .night { visibility: hidden; }
