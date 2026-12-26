@@ -66,8 +66,9 @@
 
   function drawSnow() {
     air.clearRect(0, 0, sky.width, sky.height);
+    const colors = look().flakes; // read the look once a step, not once a flake
     for (const f of falling()) {
-      air.fillStyle = look().flakes[f.color];
+      air.fillStyle = colors[f.color];
       air.fillRect(Math.floor(f.x), Math.floor(f.y), f.size, f.size);
     }
   }
@@ -114,12 +115,13 @@
       canvas.height = max + 2;
       canvas.style.cssText = `left:0;top:${-max * CELL}px;width:${n * CELL}px;height:${(max + 2) * CELL}px`;
       const g = canvas.getContext("2d");
+      const { snow, shade } = look();
       pile.columns.forEach(([t, d], x) => {
         const up = Math.round((t * pile.stage) / 4), down = Math.min(d, Math.max(0, pile.stage - 2));
         if (!up) return;
-        g.fillStyle = look().snow;
+        g.fillStyle = snow;
         g.fillRect(x, max - up, 1, up + down);
-        g.fillStyle = look().shade;
+        g.fillStyle = shade;
         g.fillRect(x, max + down - 1, 1, 1);
       });
     };

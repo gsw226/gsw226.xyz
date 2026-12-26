@@ -2,7 +2,9 @@ const photo = document.getElementById("photo");
 const caption = document.getElementById("caption");
 const buttons = document.querySelectorAll(".picks button");
 
-photo.addEventListener("load", () => photo.classList.remove("loading"));
+const loaded = () => photo.classList.remove("loading");
+photo.addEventListener("load", loaded);
+photo.addEventListener("error", loaded); // a photo that fails to load shows its description instead of staying invisible
 
 for (const button of buttons) {
   button.addEventListener("click", () => {
