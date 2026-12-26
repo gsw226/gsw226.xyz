@@ -20,9 +20,10 @@
   const TICK = 80; // ms between steps, 12.5 a second: the snow hops instead of gliding
   const CELL = 4; // px per dot of lying snow
   // flakes: far, middle, near. clump: snow shaken off, which has to show against the page.
+  // edge: the outline of lying snow, where white would be lost against a white page and plate.
   const LOOKS = {
     night: { page: "#0C1222", snow: "#F2F5FA", shade: "#A9BBDC", clump: "#F2F5FA", flakes: ["#5A698F", "#93A2C8", "#C9D3E8"], share: 1 },
-    day: { page: "#F1F4F9", snow: "#FFFFFF", shade: "#C9D3E8", clump: "#B4C0D8", flakes: ["#D5DDEC", "#C9D3E8", "#B4C0D8"], share: 0.6 },
+    day: { page: "#F1F4F9", snow: "#FFFFFF", shade: "#C9D3E8", edge: "#B4C0D8", clump: "#B4C0D8", flakes: ["#D5DDEC", "#C9D3E8", "#B4C0D8"], share: 0.6 },
   };
   const look = () => LOOKS[root.dataset.time];
 
@@ -115,14 +116,20 @@
       canvas.height = max + 2;
       canvas.style.cssText = `left:0;top:${-max * CELL}px;width:${n * CELL}px;height:${(max + 2) * CELL}px`;
       const g = canvas.getContext("2d");
-      const { snow, shade } = look();
-      pile.columns.forEach(([t, d], x) => {
-        const up = Math.round((t * pile.stage) / 4), down = Math.min(d, Math.max(0, pile.stage - 2));
+      const { snow, shade, edge } = look();
+      const heights = pile.columns.map(([t]) => Math.round((t * pile.stage) / 4));
+      pile.columns.forEach(([, d], x) => {
+        const up = heights[x], down = Math.min(d, Math.max(0, pile.stage - 2));
         if (!up) return;
         g.fillStyle = snow;
         g.fillRect(x, max - up, 1, up + down);
         g.fillStyle = shade;
         g.fillRect(x, max + down - 1, 1, 1);
+        if (!edge) return;
+        // The top dot, carried down to the lower neighbour so the steps stay joined.
+        const lower = Math.min(heights[x - 1] ?? 0, heights[x + 1] ?? 0);
+        g.fillStyle = edge;
+        g.fillRect(x, max - up, 1, Math.max(1, up - lower));
       });
     };
     new ResizeObserver(pile.draw).observe(host);
