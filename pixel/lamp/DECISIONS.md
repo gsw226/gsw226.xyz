@@ -29,5 +29,25 @@
 - **Regions to check:** lamp bar, lamp post, snowman, pool, left house, road, right firs.
 - **Rebuild:** `engine/` is a copy of pixelcore 0.3.0 and is not committed. Copy it back
   (`new-project.mjs lamp --kind loop --size 560x140 --force` into an empty folder, take its `engine/`), serve this folder,
-  then `PX_PORT=<port> zsh deliver.sh`.
+  then `PX_PORT=<port> zsh deliver.sh` for the night and `PX_PORT=<port> zsh deliver.sh day` for the morning. Check that
+  the night has not changed first: frame 0 of `index.html`, x2, is `../lamp.png` to the pixel.
 - **Out of scope:** people, animals, letters or numbers, logos, cars.
+
+## The morning after (`index.html?time=day`)
+
+The page lays `../lamp-day.mp4` over `../lamp.mp4` and fades between them, so both share one set of shapes. `pick(night,
+day)` in `main.js` chooses a colour or a light; it never moves a thing.
+
+- **Deliverable:** `../lamp-day.mp4` and `../lamp-day.png`, the same size and length as the night. Budget: 40 min.
+- **Light:** a low warm sun behind on the left (`SUN`) over a blue sky fill (`SHY`): lit snow is cream, shade is blue.
+  The street lamp, the windows and the bulbs are off: no emission, no point lights, no cone, no bloom.
+- **Shadows:** `sunShade` lays the painted silhouette of every fir, house, fence, the ㄱ, the snowman and the sled on
+  the snow, to the right and a little toward us (`RAY`, px per px of height). It writes the `ao` byte, and `ao` takes
+  the whole key away, so the shade is the sky's blue and no shadow is painted into a colour. They stop at the near
+  banks.
+- **Sky:** pale blue where the snow clouds part, white banks, peach low behind the wood. The ridge and the wood sit in
+  50-62 % haze.
+- **ㄱ:** cobalt `#2B50E0`, the sun raking over its face in five broad steps. The icicles are darker than the sky here, or they would vanish in it.
+- **Motion:** smoke, scarf end and the slipping snow as at night. Three flakes a loop, one or two in the air.
+- **Edges:** the same steps as the night, in the morning page's `#F1F4F9`. `grade.shoulder` is 1, because the default
+  roll-off turns that white grey.

@@ -1,27 +1,38 @@
 // @ts-check
 // The ㄱ street lamp: a snowy roadside at night, an 8 s loop. The choices are in DECISIONS.md.
 // Everything is painted unlit into layers once, then lit by the engine; what moves is a pure function of r.time.
+// `?time=day` is the morning after: the same shapes in the same places; colours, light and what is lit differ.
 import plan from './plan.json' with { type: 'json' };
 import { createApp, setFrame, withUrlEnv, bakeScene, layerStack, buildPalette, registerPalette, rampFrom, mixRamps,
-  veilTones, hexToLinear, makeStyle, hash2, valueNoise, cycle, wave, emisGIOcc, litRamp } from './engine/pixelcore.js';
+  veilTones, hexToLinear, makeStyle, hash2, valueNoise, cycle, wave, emisGIOcc, litRamp, mixAir } from './engine/pixelcore.js';
 
 const T = 8;
 const [W, H] = plan.size;
 setFrame(W, H);
+const DAY = new URLSearchParams(location.search).get('time') === 'day';
+/** @template N, D @param {N} night @param {D} day @returns {N | D} */
+const pick = (night, day) => (DAY ? day : night);
 
 // ---- colours: unlit bodies, dark to light -----------------------------------------------------------------------
-const NIGHT = 0x0c1222, GLOW = 0xffc46b;
-const SNOW = rampFrom([0x5a6a90, 0x8595b8, 0xb3c0d8, 0xd6deea, 0xf2f5fa], 7);
-const COB = rampFrom([0x1c2a66, 0x3450c0, 0x4f74ff, 0x86a2ff, 0xc4d2ff], 7);
+const NIGHT = 0x0c1222, GLOW = 0xffc46b, MIST = 0xf1f4f9;
+const EDGE = pick(NIGHT, MIST);  // the page's own colour round the picture
+const SNOW = rampFrom(pick([0x5a6a90, 0x8595b8, 0xb3c0d8, 0xd6deea, 0xf2f5fa], [0x8c9cc0, 0xb2bfd8, 0xd3dbe8, 0xe8ebf0, 0xf8f8f8]), 7);
+const COB = rampFrom(pick([0x1c2a66, 0x3450c0, 0x4f74ff, 0x86a2ff, 0xc4d2ff], [0x18297c, 0x1b3594, 0x2b50e0, 0x5478f4, 0xa8bcff]), 7);
 const FIR = rampFrom([0x12281f, 0x1f4a38, 0x2f6b4f, 0x4c8a6a], 5);
 const WOOD = rampFrom([0x231a1c, 0x5c4740, 0x9a7a62], 5);
 const RED = rampFrom([0x7a1f2a, 0xe5484d, 0xff8a80], 4);
 const IRON = rampFrom([0x161c30, 0x3c4660, 0x8a96b0], 5);
 const CARROT = 0xe8894a, COAL = 0x1a2030;
-const SKYT = rampFrom([NIGHT, 0x141d36, 0x1e2b4e], 7);
+const SKYT = rampFrom(pick([NIGHT, 0x141d36, 0x1e2b4e], [0xc4daf1, 0xe8f0f8, 0xfeeedc, 0xffe4c6, 0xffdcb6]), 7);
 const SHADE = rampFrom([NIGHT, 0x1a2644, 0x2c3c64, 0x465a88, 0x6c80ac], 14);  // snow with no lamp on it, down to the night
-const SMOKE = rampFrom([0x1a2442, 0x2c3a5c, 0x43547a], 4);
+const SMOKE = rampFrom(pick([0x1a2442, 0x2c3a5c, 0x43547a], [0xd2dcea, 0xb4c1d6, 0x9dadc8]), 4);
 const FLAKE = { far: 0x3a4a70, near: 0x5c6e98, lit: 0xffe2b0, bright: 0xfff4dc };
+/** what glows at night and is only a thing by day: window glass, bulbs, the glass of the lamp and its rim */
+const PANE = pick(GLOW, 0x50658a), BULB = pick(GLOW, 0x7e5a4a), GLASS = pick([0xffe2a8, GLOW], [0xd9e1ec, 0xa9b6cc]);
+const lit = (/** @type {number} */ emis) => pick(emis, 0);
+const BANK = pick([SHADE[7], SHADE[5], SHADE[3]], [0xfff9f1, 0xcfdaec, 0xbccae2]), GRASS = pick([SHADE[6], SHADE[3]], [0xc0a47c, 0x8d785e]);
+const ICE = pick([SNOW[3], SNOW[5], SNOW[6]], [0x7f9ccb, 0x96b1da, 0xaec6e8]);  // by day darker than the sky behind it
+const SLIP = pick([SHADE[11], SHADE[12], SHADE[13]], [0xdfe6f0, 0xeef1f6, 0xffffff]);
 
 // ---- the stage --------------------------------------------------------------------------------------------------
 const L = { x0: 232, x1: 332, y0: 18, s: 20, foot: 114 };  // the ㄱ: bar to the left, leg down on the right
@@ -31,7 +42,7 @@ const MAN = { x: 267, y: 119 };
 const TREES = [[30, 97, 30], [62, 101, 52], [92, 95, 23], [128, 99, 45], [139, 96, 21], [199, 95, 25], [356, 99, 50], [375, 95, 20], [430, 97, 38], [447, 101, 57], [479, 95, 24], [507, 98, 41], [533, 96, 28]];
 const HOUSE = { x: 146, y: 95 }, HOUSE2 = { x: 390, y: 93 };
 
-const stack = layerStack({ planes: 2, near: 1, sky: true, haze: { color: 0x18223c, to: 0.4 }, quiet: true });
+const stack = layerStack({ planes: 2, near: 1, sky: true, haze: pick({ color: 0x18223c, to: 0.4 }, { color: 0xdde7f3, near: 0xcfdcec, from: 0.5, to: 0.62 }), quiet: true });
 const [P1, P2] = stack.planes;
 const ZF = { back: 0.56, house: 0.55, tree: 0.53, field: 0.5, cone: 0.485, post: 0.46, man: 0.44, front: 0.42 };
 
@@ -86,7 +97,7 @@ function cottage(pb, /** @type {{ x: number, y: number }} */ at, /** @type {numb
   if (door >= 0) pb.brush({ z: z - 0.004, nx: 0 }).rect(x + door, y - 9, 5, 9, WOOD[0]).rect(x + door + 1, y - 8, 3, 7, WOOD[1]);
   for (const wx of windows) {
     pb.brush({ z: z - 0.004, emis: 0, nx: 0, ny: 0 }).rect(x + wx - 1, top + 3, 7, 7, WOOD[4]);
-    pb.brush({ z: z - 0.008, emis: 115 }).rect(x + wx, top + 4, 5, 5, GLOW);
+    pb.brush({ z: z - 0.008, emis: lit(115) }).rect(x + wx, top + 4, 5, 5, PANE);
     pb.brush({ z: z - 0.012, emis: 0 }).rect(x + wx + 2, top + 4, 1, 5, WOOD[1]).rect(x + wx, top + 6, 5, 1, WOOD[1]);
     pb.brush({ ny: -0.8 }).rect(x + wx - 1, top + 9, 7, 1, SNOW[5]);
   }
@@ -111,17 +122,18 @@ function cottage(pb, /** @type {{ x: number, y: number }} */ at, /** @type {numb
 /** The ㄱ: a painted steel slab. @param {any} pb */
 function lampPost(pb) {
   const inside = (/** @type {number} */ x, /** @type {number} */ y) => x >= L.x0 && x < L.x1 && y >= L.y0 && y < L.foot && (y < L.y0 + L.s || x >= L.x1 - L.s);
-  const steel = { receive: 0.3, gloss: 0.2 }, quiet = emisGIOcc(14);
+  const steel = pick({ receive: 0.3, gloss: 0.2 }, null), quiet = emisGIOcc(14);
   for (let y = L.y0; y < L.foot; y++) for (let x = L.x0; x < L.x1; x++) {
     if (!inside(x, y)) continue;
-    let k = 3, nx = 0, ny = 0;
+    // by day the sun rakes along the steel in five broad steps, from the bar's lit end down to the foot
+    let k = 3, nx = pick(0, (Math.floor((x - L.x0 + y - L.y0) / 40) - 2) * 0.16), ny = 0;
     if (!inside(x - 1, y)) { k = 4; nx = -0.8; } else if (!inside(x + 1, y)) { k = 1; nx = 0.8; } else if (!inside(x + 2, y)) { k = 2; nx = 0.6; }
     if (!inside(x, y + 1)) { k = 1; ny = 0.8; } else if (!inside(x, y + 2)) { k = 2; ny = 0.6; } else if (!inside(x, y - 1)) { k = 5; ny = -0.8; }
-    pb.brush({ z: ZF.post, occ: quiet, emis: 106, nx, ny, mat: steel }).put(x, y, COB[k]);
+    pb.brush({ z: ZF.post, occ: pick(quiet, 0), emis: lit(106), nx, ny, mat: steel }).put(x, y, COB[k]);
   }
   // the flange near the foot, with its bolts
   const lx = L.x1 - L.s;
-  pb.brush({ z: ZF.post - 0.004, emis: 76, nx: 0, ny: 0 });
+  pb.brush({ z: ZF.post - 0.004, emis: lit(76), nx: 0, ny: 0 });
   pb.rect(lx + 1, 98, L.s - 2, 1, COB[2]).rect(lx + 1, 99, L.s - 2, 1, COB[4]);
   for (const bx of [4, 14]) pb.rect(lx + bx, 102, 2, 2, COB[2]).rect(lx + bx, 102, 1, 1, COB[4]);
   // the head: a stem, an iron shade, the lit glass
@@ -132,7 +144,7 @@ function lampPost(pb) {
     for (let i = -w; i < w; i++) pb.brush({ nx: i / w, ny: -0.2 }).put(x + i, y + 3 + j, IRON[j === 6 ? 4 : i < -w * 0.4 ? 3 : i > w * 0.5 ? 1 : 2]);
   }
   pb.brush({ z: ZF.post - 0.004, emis: 0, nx: 0, ny: -0.8 }).rect(x - 5, y + 3, 3, 1, SNOW[4]).rect(x + 2, y + 3, 4, 1, SNOW[4]).rect(x + 5, y + 4, 2, 1, SNOW[4]);
-  pb.brush({ emis: 130, ny: 0 }).rect(x - 9, y + 10, 18, 2, 0xffe2a8).rect(x - 6, y + 12, 12, 1, GLOW);
+  pb.brush({ emis: lit(130), ny: 0 }).rect(x - 9, y + 10, 18, 2, GLASS[0]).rect(x - 6, y + 12, 12, 1, GLASS[1]);
   // snow on the bar: a long cap, thick over the corner, one lip hanging past the left end
   for (let i = L.x0 - 2; i < L.x1 + 2; i++) {
     const u = (i - L.x0) / (L.x1 - L.x0), edge = Math.min(i - L.x0 + 2, L.x1 + 1 - i);
@@ -146,7 +158,7 @@ function lampPost(pb) {
   }
   // icicles under the bar, away from the head
   for (const [ix, n] of [[272, 5], [276, 3], [291, 4], [303, 6], [306, 3]]) for (let j = 0; j < n; j++)
-    pb.brush({ z: ZF.post - 0.004, ny: 0.2, nx: -0.3 }).put(ix, L.y0 + L.s + j, SNOW[j < 2 ? 5 : 6]), j < n - 2 && pb.put(ix + 1, L.y0 + L.s + j, SNOW[3]);
+    pb.brush({ z: ZF.post - 0.004, ny: 0.2, nx: -0.3 }).put(ix, L.y0 + L.s + j, ICE[j < 2 ? 1 : 2]), j < n - 2 && pb.put(ix + 1, L.y0 + L.s + j, ICE[0]);
   // the drift the foot stands in
   for (let i = -13; i < L.s + 15; i++) {
     const q = clamp(1 - Math.abs(i - L.s / 2 - 1) / 24), n = Math.round(q * 8 + valueNoise(i / 4, 3, 8) * 2 * q);
@@ -171,6 +183,31 @@ function shadeOn(pb, /** @type {number} */ cx, /** @type {number} */ cy, /** @ty
     const d = ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2;
     if (d <= 1 && pb.zAt(x, y) > z * 255 + 1) pb.setAo(x, y, d < 0.5 ? ao : Math.round(ao * 0.6), true);
   }
+}
+
+/** The morning sun stands low, behind on the left: every thing's own silhouette lies on the snow, to the right and
+ *  a little toward us. A px `h` above its foot shades the ground at foot + h * RAY. @param {any} pb */
+function sunShade(pb) {
+  const RAY = [0.86, 0.18];
+  const ground = [ZF.back, ZF.field, ZF.front, ZF.front - 0.004, ZF.post - 0.012].map((z) => z * 255);
+  const fall = (/** @type {number[]} */ [x0, y0, x1, y1], /** @type {number} */ zLo, /** @type {number} */ zHi, /** @type {(x: number) => number} */ foot) => {
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const q = pb.zAt(x, y), h = foot(x) - y;
+      if (h < 0 || q < zLo * 255 || q > zHi * 255) continue;
+      const tx = Math.round(x + h * RAY[0]), ty = Math.round(foot(x) + h * RAY[1]);
+      for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) {
+        const g = pb.zAt(tx + i, ty + j);
+        if (ground.some((z) => Math.abs(g - z) < 0.7)) pb.setAo(tx + i, ty + j, 255);
+      }
+    }
+  };
+  for (const [x, b, h] of TREES) fall([Math.round(x - h * 0.36), b - h - 2, Math.round(x + h * 0.36), b], 0.522, 0.5345, () => b);
+  fall([HOUSE.x - 4, HOUSE.y - 32, HOUSE.x + 40, HOUSE.y], 0.5325, 0.556, () => HOUSE.y);
+  fall([HOUSE2.x - 4, HOUSE2.y - 28, HOUSE2.x + 30, HOUSE2.y], 0.5325, 0.556, () => HOUSE2.y);
+  fall([344, 80, W - 1, 116], 0.486, 0.4965, (x) => fieldY(x) + 6);
+  fall([L.x0 - 2, L.y0 - 8, L.x1 + 1, L.foot], 0.4505, 0.462, () => L.foot);
+  fall([MAN.x - 20, MAN.y - 41, MAN.x + 20, MAN.y], 0.4215, 0.442, () => MAN.y);
+  fall([197, 114, 228, 121], 0.4105, 0.4135, () => 121);
 }
 
 /** The snowman and his sled. @param {any} pb */
@@ -236,7 +273,7 @@ const STAGES = [
       // gullies run down the slope and part a lit face from a shaded one
       const gully = valueNoise((x + (y - 60) * 0.7) / 17, y / 40, 34) + 0.25 * valueNoise(x / 5, y / 4, 35) - 0.62;
       const bare = valueNoise(x / 7 + y / 5, y / 6, 33) > 0.68, sunny = gully < 0;
-      R.brush({ z: P2.z, nx: sunny ? -0.75 : 0.8, ny: sunny ? -0.7 : 0.2 }).put(x, y, bare ? FIR[0] : SNOW[sunny ? 3 : 0]);
+      R.brush({ z: P2.z, nx: sunny ? -0.75 : 0.8, ny: sunny ? -0.7 : 0.2 }).put(x, y, bare ? FIR[0] : SNOW[sunny ? pick(3, 2) : 0]);
     }
     // the wood: a ragged row of far firs, two flat tones and a little snow
     // (lower inside the ㄱ, so the space under its bar stays open)
@@ -257,7 +294,7 @@ const STAGES = [
     HOME = cottage(P, HOUSE, 36, 13, 10, [4, 26], 15);
     HOME2 = cottage(P, HOUSE2, 26, 11, 8, [4, 16], -1);
     TREES.forEach(([x, b, h], i) => fir(P, x, b, h, ZF.tree - (b - 95) * 0.0005, i + 1));
-    for (const [x, y] of BULBS) P.brush({ z: ZF.tree - 0.012, emis: 120, nx: 0, ny: 0 }).rect(x, y, 2, 1, GLOW);
+    for (const [x, y] of BULBS) P.brush({ z: ZF.tree - 0.012, emis: lit(120), nx: 0, ny: 0 }).rect(x, y, 2, 1, BULB);
     drift(P, fieldY, ZF.field, 3, 61);
     // the fence along the field: posts that lean a little, two rails, snow on both
     for (let x = 344; x < 556; x += 19) {
@@ -293,6 +330,7 @@ const STAGES = [
     }
     lampPost(P);
     snowman(P);
+    if (DAY) return sunShade(P);
     shadeOn(P, MAN.x + 15, MAN.y + 1, 21, 3.4, 150, ZF.man);
     shadeOn(P, MAN.x, MAN.y, 13, 3, 190, ZF.man);
     shadeOn(P, 208, 123, 15, 2, 150, ZF.man);
@@ -306,11 +344,11 @@ const STAGES = [
     N.brush({ mat: { unlit: true } });
     for (let x = 0; x < W; x++) {
       const y = Math.round(top(x));
-      for (let j = y; j < H; j++) N.put(x, j, SHADE[j < y + 1 ? 7 : j < y + 3 + 3 * valueNoise(x / 11, 5, 82) ? 5 : 3]);
+      for (let j = y; j < H; j++) N.put(x, j, BANK[j < y + 1 ? 0 : j < y + 3 + 3 * valueNoise(x / 11, 5, 82) ? 1 : 2]);
     }
     for (const gx of [40, 44, 47, 52, 88, 92, 95, 131, 134, 148, 404, 431, 435, 440, 474, 487, 491, 497, 520]) {
       const h = 7 + Math.floor(hash2(gx, 1) * 8), dir = hash2(gx, 2) > 0.5 ? 1 : -1, y = Math.round(top(gx));
-      for (let j = 0; j < h; j++) N.put(gx + Math.round(dir * (j / h) ** 2 * 4), y - j, SHADE[j > h - 3 ? 6 : 3]);
+      for (let j = 0; j < h; j++) N.put(gx + Math.round(dir * (j / h) ** 2 * 4), y - j, GRASS[j > h - 3 ? 0 : 1]);
     }
   } },
 ];
@@ -318,7 +356,15 @@ const STAGES = [
 // ---- the light --------------------------------------------------------------------------------------------------
 const WARM = [1, 0.66, 0.31], COLD = [0.42, 0.6, 1];
 const near = [0.026, 0.04, 0.084];
-const ENV = withUrlEnv(stack.apply({
+// morning: a warm key raking from the left over a blue fill, near white together; `ao` is the sun's shadow (sunShade)
+const SUN = [1.1, 0.86, 0.53], SHY = [0.35, 0.45, 0.66], FAR_SHY = [0.38, 0.46, 0.62];
+const ENV = withUrlEnv(stack.apply(DAY ? {
+  palette: 'day', loop: T,
+  ambient: { near: SHY, far: FAR_SHY, form: 0.25 },
+  sun: { dir: [0.8, 0.6], color: SUN, intensity: 1, wrap: 0.7, face: 0.5, shadowStrength: 0 },
+  occlusion: { fill: 0.1, key: 1 }, gi: { sky: [0, 0, 0], emissiveGain: 0, lightGain: 0 }, bloom: { enabled: false },
+  grade: { dither: 0, shoulder: 1 }, litClamp: 1,  // no roll-off: the page's own white must come out exact
+} : {
   palette: 'lamp', loop: T,
   ambient: { near, far: [0.03, 0.045, 0.09], form: 0.5 },
   sun: { dir: [0.35, 0.94], color: COLD, intensity: 0.17, wrap: 1, face: 0.35 },
@@ -333,8 +379,22 @@ const HALO = veilTones([NIGHT, SKYT[1]], GLOW, [0.006, 0.01, 0.02, 0.04, 0.09, 0
 const slice = (/** @type {number[]} */ r, /** @type {number} */ a, /** @type {number} */ b) => r.slice(a, b + 1);
 const lampFull = WARM.map((c) => c * 1.9), dusk = near.map((c, i) => c + COLD[i] * 0.17), o = { fill: near, litClamp: 0.92, from: 0, to: 1 };
 const luma = (/** @type {number} */ c) => 0.2126 * (c >> 16) + 0.7152 * (c >> 8 & 255) + 0.0722 * (c & 255);
+if (DAY) {
+  const d = { fill: SHY.map((c) => c * 0.9), from: 0, to: 1, litClamp: 1 }, key = SUN.map((c) => c * 1.1);
+  const wood = [[FIR[0], FIR[1]], [SNOW[1]]].map((r) => litRamp(r, key, { ...d, fill: FAR_SHY, fog: stack.planes[0].color, fogAmount: stack.planes[0].haze, steps: 5 }));
+  const ridge = [[FIR[0]], [SNOW[0]], [SNOW[2]]].map((r) => litRamp(r, key, { ...d, fill: FAR_SHY, fog: stack.planes[1].color, fogAmount: stack.planes[1].haze, steps: 3 }));
+  const near2 = [...[1, 2, 3, 4, 5, 6].map((k) => litRamp([SNOW[k]], key, { ...d, steps: k > 4 ? 9 : 5 })), ...[1, 2, 3].map((k) => litRamp([FIR[k]], key, { ...d, steps: 3 }))];
+  // what the morning mist makes of the big surfaces as it closes in
+  const misty = [SKYT[5], ...ridge.flat(), ...BANK, ...GRASS, ...near2.slice(6).map((r) => r[1]), WOOD[1]];
+  registerPalette('day', buildPalette({ ramps: [[MIST], SKYT, SMOKE, BANK, GRASS, SLIP, GLASS, [PANE, BULB, COAL, 0xffffff], ...wood, ...ridge, ...near2,
+    ...[1, 2, 3, 4, 5].map((k) => litRamp([COB[k]], key, { ...d, steps: k === 3 ? 9 : 3 })),
+    ...[...ICE, ...WOOD, ...IRON.slice(1), RED[0], RED[1], RED[2], CARROT].map((c) => litRamp([c], key, { ...d, steps: 3 })),
+    ...SKYT.slice(0, 3).map((c) => [0.12, 0.25, 0.4, 0.55, 0.75].map((a) => mixAir(c, MIST, a))),  // the sky fades in the finest steps
+    ...wood.flat().map((c) => [0.15, 0.35, 0.6].map((a) => mixAir(c, MIST, a))),
+    ...misty.map((c) => [0.3, 0.6].map((a) => mixAir(c, MIST, a)))] }));
+}
 // the night is the darkest colour there is: whatever the ramps make below it is left out, so it snaps to the night
-registerPalette('lamp', [NIGHT, ...[...buildPalette({ ramps: [
+else registerPalette('lamp', [NIGHT, ...[...buildPalette({ ramps: [
   [NIGHT], SKYT, SHADE, COB, SMOKE, CONE, [0x23366f, 0x2c4596, 0x4f74ff],
   ...mixRamps([slice(SNOW, 1, 6)], [lampFull], { ...o, steps: 9 }),
   litRamp(slice(SNOW, 2, 4), WARM.map((c) => c * 0.55), { ...o, fill: dusk, steps: 10 }),
@@ -362,6 +422,11 @@ const inCone = (/** @type {number} */ x, /** @type {number} */ y) => {
 /** @param {any} r @param {number} t */
 function drawSnow(r, t) {
   const f30 = Math.round(t * 30) % 240, f15 = Math.floor(f30 / 2);
+  if (DAY) {  // the last flakes of the night's snow: one or two in the air
+    r.fx.style({ blend: 'alpha', lit: false, gain: 1, z: 0.3 });
+    for (const s of NEAR.slice(0, 3)) r.fx.rect(Math.round(s.x - ((s.y + f30) % 240) * 0.2 + 3 * wave(t, T, s.n, s.p)), (s.y + f30) % 240, 1, 1, 0xffffff, 1);
+    return;
+  }
   r.fx.style({ blend: 'alpha', lit: false, gain: 1, z: ZF.cone });
   for (const set of [FAR, CONES]) for (const s of set) {
     const y = (s.y + f15) % 120, x = Math.round(s.x - y * 0.12 + 2 * wave(t, T, s.n, s.p));
@@ -423,10 +488,10 @@ function drawSlip(/** @type {any} */ r, /** @type {number} */ t) {
   const y = L.y0 + L.s + Math.round(60 * u * u) - 1, x = 285;
   r.fx.style({ blend: 'alpha', lit: false, gain: 1, z: ZF.post });
   if (y < 117) {
-    r.fx.rect(x, y, 3, 2, SHADE[13], 1); r.fx.rect(x + 1, y - 3, 1, 2, SHADE[11], 1); r.fx.rect(x + 3, y - 6, 1, 1, SHADE[11], 1);
+    r.fx.rect(x, y, 3, 2, SLIP[2], 1); r.fx.rect(x + 1, y - 3, 1, 2, SLIP[0], 1); r.fx.rect(x + 3, y - 6, 1, 1, SLIP[0], 1);
   } else if (u < 1.36) {
     const d = Math.round((u - 1.14) * 24);
-    for (const s of [-1, 1]) { r.fx.rect(x + 1 + s * (d + 1), 116 - Math.min(2, d), 2, 1, SHADE[13], 1); r.fx.rect(x + 1 + s * d, 117, 1, 1, SHADE[12], 1); }
+    for (const s of [-1, 1]) { r.fx.rect(x + 1 + s * (d + 1), 116 - Math.min(2, d), 2, 1, SLIP[2], 1); r.fx.rect(x + 1 + s * d, 117, 1, 1, SLIP[1], 1); }
   }
 }
 
@@ -440,16 +505,17 @@ for (let k = 0, N = 11; k < N; k++) for (const side of [0, 1]) {
     else DUSK.push(run = [side ? W - w : 0, y, w, 2, 1 / (N - k + 0.35)]);
   }
 }
-/** The night closing in from the sides and the top, in steps. The outermost px are the page's own colour. */
-function drawNight(/** @type {any} */ r) {
+/** The night, or the morning mist, closing in from the sides and the top, in steps. The outermost px are the page's own colour. */
+function drawEdge(/** @type {any} */ r) {
   r.fx.style({ blend: 'alpha', lit: false, gain: 1, z: 0 });
-  for (const [x, y, w, h, a] of DUSK) r.fx.rect(x, y, w, h, NIGHT, a);
-  for (let y = 0; y < 5; y++) r.fx.rect(0, y, W, 1, NIGHT, 1 - y * 0.2);
-  r.fx.rect(0, 0, 2, H, NIGHT, 1); r.fx.rect(W - 2, 0, 2, H, NIGHT, 1); r.fx.rect(0, 0, W, 1, NIGHT, 1);
+  for (const [x, y, w, h, a] of DUSK) r.fx.rect(x, y, w, h, EDGE, a);
+  for (let y = 0; y < 5; y++) r.fx.rect(0, y, W, 1, EDGE, 1 - y * 0.2);
+  r.fx.rect(0, 0, 2, H, EDGE, 1); r.fx.rect(W - 2, 0, 2, H, EDGE, 1); r.fx.rect(0, 0, W, 1, EDGE, 1);
 }
 
 /** The lights of one moment. @param {number} t */
 function lightsAt(t) {
+  if (DAY) return [];
   const k = 1 + 0.01 * wave(t, T, 5) + 0.006 * wave(t, T, 13);
   // the pool itself holds still: on pale snow even 2 % makes the palette steps crawl
   const win = (/** @type {number} */ n, /** @type {number} */ p) => 1 + 0.04 * wave(t, T, n, p);
@@ -476,7 +542,7 @@ const scene = (/** @type {any} */ app) => ({
   enter() {
     const baked = bakeScene({ layers: stack.layers, stages: STAGES, view: [W, H], size: [W, H], seed: 7 });
     app.renderer.setEnvironment(ENV);
-    app.renderer.preloadPalette('lamp');
+    app.renderer.preloadPalette(pick('lamp', 'day'));
     app.setLayers(baked);
   },
   time() {},
@@ -485,12 +551,14 @@ const scene = (/** @type {any} */ app) => ({
     for (const l of lights) r.addLight(l);
     drawSmoke(r, t, HOME.chimney, 1, 0);
     drawSmoke(r, t, HOME2.chimney, 0.75, 0.37);
-    drawPanes(r, t);
-    drawCone(r, 1 + 3 * (lights[0].intensity / 0.8 - 1));  // the tremble shows in the air, not on the snow
+    if (!DAY) {
+      drawPanes(r, t);
+      drawCone(r, 1 + 3 * (lights[0].intensity / 0.8 - 1));  // the tremble shows in the air, not on the snow
+    }
     drawScarf(r, t);
     drawSlip(r, t);
     drawSnow(r, t);
-    drawNight(r);
+    drawEdge(r);
   },
   inspect: () => ({ loop: T }),
   boxes: () => [{ name: 'snowman', x: MAN.x - 19, y: MAN.y - 40, w: 38, h: 40 }],
