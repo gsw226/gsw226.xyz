@@ -178,8 +178,7 @@ try {
   const scenesFit = (width) => `(() => {
     const seen = [...document.querySelectorAll(".scene img")].filter((i) => getComputedStyle(i).visibility === "visible").map((i) => i.getBoundingClientRect());
     const w = Math.min(1120, Math.max(560, ${width}));
-    const sharp = getComputedStyle(document.querySelector(".scene img")).imageRendering === "pixelated";
-    return sharp === (w === 560 || w === 1120) && seen.length === 2 && seen.every((r, i) => Math.abs(r.width - w) < 0.1 && Math.abs(r.height - w * [400, 280][i] / 1120) < 0.1
+    return seen.length === 2 && seen.every((r, i) => Math.abs(r.width - w) < 0.1 && Math.abs(r.height - w * [400, 280][i] / 1120) < 0.1
       && Math.abs(r.left - (${width} - w) / 2) <= 1 && (${width} < 560 || r.left >= 0 && r.right <= ${width} + 0.1));
   })()`;
   // How many dots of a canvas are painted.
@@ -202,6 +201,8 @@ try {
         await run(`document.querySelectorAll(".scene")[${i}].scrollIntoView({ block: "center" })`);
         check(await until(`${playing}[${i}]`), `${clip} plays on screen`);
         check(got.get(video(clip, look).replace("mp4", "png")) === 200 && [200, 206].includes(got.get(video(clip, look))), `${clip} still and video load`);
+        const files = await run(`(() => { const s = document.querySelectorAll(".scene")[${i}], v = s.querySelector("video"); return [v.videoWidth + "x" + v.videoHeight, ...[...s.querySelectorAll("img")].map((m) => m.naturalWidth + "x" + m.naturalHeight)]; })()`);
+        check(files.length === 3 && files.every((f) => f === ["1680x600", "1680x420"][i]), `${clip} files are ${files}`);
         const [x, y] = await run(`(() => { const r = document.querySelectorAll(".scene")[${i}].getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
         await click(x, y);
         const at = await run(`document.querySelectorAll(".scene video")[${i}].currentTime`);
